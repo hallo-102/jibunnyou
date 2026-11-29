@@ -11,6 +11,7 @@ import pytest
 
 from model_registry import sha256_file
 from tools import compare_period_models as period
+from tools.aggregate_provisional import COHORT, aggregate
 from tools.ab_comparison_evidence import timestamp
 from tools.ab_comparison_inputs import features, load_snapshot, score
 from tools.compare_ab_models import FEAT_COLS, PROJECT_ROOT, baselines_from, read_json, save_json
@@ -51,16 +52,21 @@ def race_workbook(path, day, rid):
         cache.to_excel(writer, sheet_name=features.HORSES_SHEET, index=False)
 
 
-def result_workbook(path, rid, *, pay=True):
+def result_workbook(path, rid, *, pay=True, day=None):
     finish = pd.DataFrame({"レースID": rid, "馬名": NAMES, "馬番": range(1, 9), "着順": range(1, 9)})
     payout = pd.DataFrame({
         "レースID": rid, "払戻種別": ["単勝", "複勝", "複勝", "複勝", "3連複"],
         "組番": ["1", "1", "2", "3", "1-2-3"], "払戻金": [250, 150, 160, 170, 3000],
     })
     with pd.ExcelWriter(path, engine="openpyxl") as writer:
-        finish.to_excel(writer, sheet_name="着順", index=False)
-        if pay:
-            payout.to_excel(writer, sheet_name="払戻", index=False)
+        if day:
+            pd.concat([finish, payout] if pay else [finish]).to_excel(
+                writer, sheet_name=day.replace("-", ""), index=False,
+            )
+        else:
+            finish.to_excel(writer, sheet_name="着順", index=False)
+            if pay:
+                payout.to_excel(writer, sheet_name="払戻", index=False)
 
 
 @pytest.fixture
@@ -68,7 +74,7 @@ def audit(tmp_path):
     days = []
     combinations = [
         ("2025-06-14", "B", "C", True), ("2026-07-09", "A", "A", True),
-        ("2026-08-09", "A", "B", True), ("2026-08-15", "A", "C", True),
+        ("2026-08-09", "A", "C", True), ("2026-08-15", "A", "C", True),
         ("2026-08-16", "A", "unverified", True), ("2026-10-23", "A", "A", False),
         ("2026-10-24", "C", "A", True), ("2026-11-23", "D", "unverified", True),
     ]
@@ -77,7 +83,7 @@ def audit(tmp_path):
         races = tmp_path / f"馬の競走成績_{day}.xlsx"
         result = tmp_path / f"結果_{day}.xlsx"
         race_workbook(races, day, rid)
-        result_workbook(result, rid, pay=payout)
+        result_workbook(result, rid, pay=payout, day=day if right == "unverified" else None)
         snapshot = {"input_evidence_grade": left}
         if left in "AB":
             snapshot.update({
@@ -296,3 +302,39 @@ def test_period_resume_and_ab_parity(audit, monkeypatch):
         for field in ("top5", "purchase_decision", "win_hit", "place_hit", "winner_in_top5",
                       "ticket_investment", "ticket_payout"):
             assert actual[field] == ab[field]
+
+
+    def unexpected(*args):
+        pytest.fail("保存済みランの特徴量・スコアを再生成しました")
+
+    monkeypatch.setattr(period, "save_features", unexpected)
+    monkeypatch.setattr(period, "score_day", unexpected)
+    provisional = aggregate(output, inventory, output)
+    assert (provisional["cohort"], provisional["included_races"], provisional["excluded_races"]) == (COHORT, 1, 0)
+    eligible = next(rid for item in days if item["date"] == "2026-08-16" for rid in item["races"])
+    saved = {row["method"]: row for row in rows if row["race_id"] == eligible}
+    for report in provisional["comparison"]:
+        if report["stage"] != "all":
+            continue
+        prior = saved[report["method"]]
+        assert (report["races"], report["horses"], report["all_investment_yen"]) == (1, 8, 1000)
+        payout = 3000 if {1, 2, 3} <= set(prior["top5"]) else 0
+        assert report["all_payout_yen"] == payout
+        assert report["all_max_drawdown_yen"] == max(0, 1000 - payout)
+        assert report["filtered_purchase_races"] == int(prior["common_purchase"])
+    csv = pd.read_csv(output / "provisional_comparison.csv")
+    assert set(csv["cohort"]) == {COHORT}
+    assert set(csv["method"]) == METHODS.keys()
+    assert read_json(output / "provisional_comparison.json") == provisional
+    assert all(sha256_file(output / name) == expected for name, expected in manifest["output_sha256"].items())
+
+    acceptance = aggregate(output, inventory, output / "acceptance", only_date=date(2026, 8, 9))
+    assert acceptance["included_races"] == acceptance["excluded_races"] == 0
+    assert all(row["races"] == 0 for row in acceptance["comparison"])
+
+    missing = next(item["results_workbook"] for item in days if item["date"] == "2026-08-16")
+    (inventory.parent / missing).unlink()
+    excluded = aggregate(output, inventory, output / "missing")
+    assert excluded["included_races"] == 0
+    assert excluded["exclusion_counts"] == {"missing_results_workbook": 1}
+    assert excluded["exclusions"][0]["race_id"] == eligible

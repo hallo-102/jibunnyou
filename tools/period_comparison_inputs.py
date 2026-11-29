@@ -74,13 +74,13 @@ def payout_combination(value):
     return _normalize_combo(value)
 
 
-def excel_results(content, path):
+def excel_results(content, path, *, sheet_names=None):
     """結果と払戻を別々に読み、片方のシートがない場合も残りを保持する。"""
     entry_cols = ("rid_str", "着順_num", "馬番_int")
     payout_cols = ("rid_str", "払戻種別", "組番_norm", "払戻金_int")
     entries, payouts = [], []
     with pd.ExcelFile(BytesIO(content), engine="openpyxl") as excel:
-        for name in excel.sheet_names:
+        for name in excel.sheet_names if sheet_names is None else sheet_names:
             frame = excel.parse(name, header=RESULTS_EXCEL_HEADER, skiprows=RESULTS_EXCEL_SKIPROWS)
             if frame.empty:
                 continue
