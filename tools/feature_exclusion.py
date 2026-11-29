@@ -1,4 +1,4 @@
-"""保存済み M00 特徴量による固定重みの個別・グループ除外検証。"""
+"""保存済み M00・M04 特徴量による固定重みの個別・グループ除外検証。"""
 
 import argparse
 from collections import Counter
@@ -14,7 +14,7 @@ import pandas as pd
 
 from model_registry import normalized_weights_sha256, sha256_file
 from tokutyouryou_keisann.baseline import load_effective_weights_file
-from tools.ab_comparison_metrics import JUDGE_BUY, common_purchase, race_metrics
+from tools.ab_comparison_metrics import JUDGE_BUY, common_purchase, money, race_metrics
 from tools.aggregate_provisional import (
     COHORT, bundle_reader, by_race, checked, checked_result, provisional_candidates, ranked_race,
 )
@@ -24,8 +24,10 @@ from tools.compare_period_models import (
     load_assessment, pipeline, read_frame, result_cohort, score,
 )
 from tools.period_comparison_features import METHODS
-from tools.period_comparison_inputs import digest, inventory
+from tools.period_comparison_inputs import PERIODS, digest, inventory
 
+TARGET_METHODS = ("M00", "M04")
+STAGES = ("all", *PERIODS)
 COHORTS = (COHORT, "reference")
 TOP_COUNTS = (10, 20, 30)
 MIN_VALID_VALUES = 5
@@ -62,7 +64,8 @@ class Race:
     saved: dict
     ranking: pd.DataFrame
     other_methods_buy: bool
-    has_dl: bool
+    without_cache: pd.DataFrame
+    diagnostic_reference: tuple[pd.DataFrame, pd.DataFrame, str] | None = None
 
 
 def weighted_features(weights):
@@ -126,7 +129,7 @@ def saved_provisional(path, manifest_path, manifest, days):
     return report, excluded
 
 
-def day_races(run, day, stage, item, artifact, report, excluded):
+def day_races(run, day, stage, item, artifact, report, excluded, method):
     stamp = day.isoformat()
     if artifact["input_sha256"] != digest(item):
         raise ValueError(f"保存済み開催日と目録が一致しません: {stamp}")
@@ -141,17 +144,21 @@ def day_races(run, day, stage, item, artifact, report, excluded):
         raise ValueError(f"暫定参考の除外一覧が候補レースと一致しません: {stamp}")
     provisional = {rid for rid in candidates if (stamp, rid) not in excluded}
     saved = {(row["race_id"], row["method"]): row for row in rows}
-    frames = by_race(read_frame(feature("M00.json.gz")))
-    rankings = by_race(read_frame(scores("M00.json.gz")))
+    frames = by_race(read_frame(feature(f"{method}.json.gz")))
+    rankings = by_race(read_frame(scores(f"{method}.json.gz")))
+    without_cache = by_race(read_frame(feature("legacy_no_cache.json.gz"))) if method == "M00" else frames
+    if method == "M04":
+        reference_frames = by_race(read_frame(feature("M00.json.gz")))
+        reference_rankings = by_race(read_frame(scores("M00.json.gz")))
     for rid, record in sorted(records.items(), key=lambda pair: (pair[1]["start_at"] or "", pair[0])):
         cohort = COHORT if rid in provisional else result_cohort(record)
         if cohort not in COHORTS:
             continue
-        row = saved.get((rid, "M00"))
+        row = saved.get((rid, method))
         ranked = ranked_race(frames.get(rid), rankings.get(rid))
         if (row is None or ranked is None or row["date"] != stamp or row["stage"] != stage
                 or row["cohort"] != (None if cohort == COHORT else cohort)):
-            raise ValueError(f"保存済み M00 のレース・コホートが一致しません: {rid}")
+            raise ValueError(f"保存済み {method} のレース・コホートが一致しません: {rid}")
         result = record["result"]
         if cohort == COHORT:
             raw = {"race_id": rid, "finish_top3": result["top"], "payouts": result["payouts"]}
@@ -159,13 +166,22 @@ def day_races(run, day, stage, item, artifact, report, excluded):
             if reason:
                 raise ValueError(f"保存済み暫定参考レースの結果を照合できません: {rid}: {reason}")
         other_methods_buy = common_purchase(
-            saved[rid, method]["purchase_decision"] for method in METHODS if method != "M00"
+            saved[rid, other]["purchase_decision"] for other in METHODS if other != method
         )
-        yield Race(cohort, frames[rid], record, result, row, ranked, other_methods_buy,
-                   bool(item["races"].get(rid, {}).get("input", {}).get("dl")))
+        reference = None
+        if method == "M04":
+            ref_frame = reference_frames.get(rid)
+            ref_ranked = ranked_race(ref_frame, reference_rankings.get(rid))
+            if ref_ranked is None or set(ref_ranked["馬番"]) != set(ranked["馬番"]):
+                raise ValueError(f"保存済み M00 と M04 の出走馬が一致しません: {rid}")
+            reference = ref_frame, ref_ranked, saved[rid, "M00"]["purchase_decision"]
+        uncached = without_cache.get(rid)
+        if uncached is None or set(uncached["馬番"]) != set(ranked["馬番"]):
+            raise ValueError(f"保存済みキャッシュ診断の出走馬が一致しません: {rid}")
+        yield Race(cohort, frames[rid], record, result, row, ranked, other_methods_buy, uncached, reference)
 
 
-def evaluate(batches, weights, assessment, *, baseline=False):
+def evaluate(batches, weights, assessment, *, method="M00", baseline=False):
     rows = {cohort: [] for cohort in COHORTS}
     for races, features in batches:
         rankings = by_race(score(features, weights))
@@ -173,7 +189,7 @@ def evaluate(batches, weights, assessment, *, baseline=False):
             saved = race.saved
             rid = saved["race_id"]
             ranked = rankings[rid].sort_values("rank")
-            decision = decisions_for(rid, race.evidence, {"M00": ranked}, assessment)["M00"]
+            decision = decisions_for(rid, race.evidence, {method: ranked}, assessment)[method]
             purchase_changed = decision != saved["purchase_decision"]
             ranks_changed = ranked["馬番"].tolist() != race.ranking["馬番"].tolist()
             if baseline and (purchase_changed or ranks_changed or not np.allclose(
@@ -183,45 +199,66 @@ def evaluate(batches, weights, assessment, *, baseline=False):
             metrics = race_metrics(ranked, race.result, UNIT_YEN, BOX_SIZE)
             if metrics["ticket_payout"] is None:
                 metrics["ticket_investment"] = None
-            diagnostics = changes(race.features, race.features, ranked, race.ranking,
-                                  decision, saved["purchase_decision"]) if baseline else {}
+            diagnostics = {}
+            if baseline:
+                ref_frame, ref_ranking, ref_decision = race.diagnostic_reference or (
+                    race.features, race.ranking, saved["purchase_decision"],
+                )
+                diagnostics = changes(race.features, ref_frame, ranked, ref_ranking, decision, ref_decision)
             rows[race.cohort].append({
-                "race_id": rid, **metrics, **diagnostics, "purchase_decision": decision,
+                "race_id": rid, "date": saved["date"], "stage": saved["stage"],
+                **metrics, **diagnostics, "purchase_decision": decision,
                 "horses": len(ranked), "rank_order_changed": ranks_changed,
                 "purchase_changed": purchase_changed,
-                # 保存済みの全方式共通購入集合では M00 の判定だけを差し替える。
+                # 保存済みの全方式共通購入集合では対象方式の判定だけを差し替える。
                 "common_purchase": race.other_methods_buy and decision == JUDGE_BUY,
             })
     return rows
 
 
 def coverage_by_feature(races, columns):
-    counts = {cohort: Counter() for cohort in COHORTS}
+    """欠損率には欠損セルと確認できた補完セルを含める。有限の出所不明値は別に数える。"""
     totals = Counter()
+    finite_counts = {cohort: Counter() for cohort in COHORTS}
+    measured = {cohort: Counter() for cohort in COHORTS}
+    imputed = {cohort: Counter() for cohort in COHORTS}
     for race in races:
-        totals[race.cohort] += len(race.features)
-        values = race.features.reindex(columns=columns).apply(pd.to_numeric, errors="coerce")
-        valid = np.isfinite(values)
-        if not race.has_dl:
-            valid.loc[:, [name for name in columns if name.startswith("dl_")]] = False
-        counts[race.cohort].update(valid.sum().astype(int).to_dict())
-    return {
-        cohort: {
-            name: {
-                "valid_values": counts[cohort][name],
-                "missing_rate": 1 - counts[cohort][name] / totals[cohort] if totals[cohort] else None,
-                "unevaluable": counts[cohort][name] < MIN_VALID_VALUES,
+        cohort = race.cohort
+        totals[cohort] += len(race.features)
+        values = race.features.set_index("馬番").reindex(columns=columns).apply(pd.to_numeric, errors="coerce")
+        uncached = race.without_cache.set_index("馬番").reindex_like(values).apply(pd.to_numeric, errors="coerce")
+        finite = np.isfinite(values)
+        finite_counts[cohort].update(finite.sum().astype(int).to_dict())
+        # 同一方式のキャッシュなしフレームで欠損していた値は horses 補完と判別できる。
+        imputed[cohort].update((finite & uncached.isna()).sum().astype(int).to_dict())
+        # avg_finish は履歴着順の平均で、履歴なしの場合は欠損する。
+        if "avg_finish" in columns:
+            measured[cohort]["avg_finish"] += int((finite["avg_finish"] & np.isfinite(uncached["avg_finish"])).sum())
+    stats = {cohort: {} for cohort in COHORTS}
+    for cohort in COHORTS:
+        total = totals[cohort]
+        for name in columns:
+            actual = measured[cohort][name]
+            fallback = imputed[cohort][name]
+            finite = finite_counts[cohort][name]
+            unknown = finite - actual - fallback
+            valid = actual + unknown
+            stats[cohort][name] = {
+                "valid_values": valid,
+                "missing_rate": 1 - valid / total if total else None,
+                "unevaluable": valid < MIN_VALID_VALUES,
+                "measured_valid_values": actual,
+                "imputed_values": fallback,
+                "unknown_source_values": unknown,
+                "missing_values": total - finite,
             }
-            for name in columns
-        }
-        for cohort in COHORTS
-    }
+    return stats
 
 
-def saved_comparison(rows, cohort):
-    matches = [row for row in rows if row["method"] == "M00" and row["stage"] == "all" and row["cohort"] == cohort]
+def saved_comparison(rows, cohort, method="M00", stage="all"):
+    matches = [row for row in rows if row["method"] == method and row["stage"] == stage and row["cohort"] == cohort]
     if len(matches) != 1:
-        raise ValueError(f"保存済み M00 集計が一意に見つかりません: {cohort}")
+        raise ValueError(f"保存済み {method} 集計が一意に見つかりません: {cohort}/{stage}")
     return matches[0]
 
 
@@ -231,7 +268,31 @@ def verify_summary(actual, expected, cohort):
         raise ValueError(f"ベースライン不一致: {cohort}: {', '.join(mismatches)}")
 
 
-def run_exclusion(run, inventory_path, output, *, provisional_path=None, weight_path=None):
+def fixed_purchase_metrics(rows, baseline_purchases):
+    eligible = [row for row in rows if (row["date"], row["race_id"]) in baseline_purchases]
+    return {f"baseline_filtered_{key}": value for key, value in money(eligible).items()}
+
+
+def changed_races(rows, baseline, method, variant, cohort):
+    for row in rows:
+        base = baseline[row["date"], row["race_id"]]
+        changed = [key for key in (
+            "win_hit", "place_hit", "winner_in_top5", "top5_complete",
+            "win_payout", "place_payout", "ticket_payout",
+            "purchase_decision",
+        ) if row[key] != base[key]]
+        if changed:
+            detail = {key: row[key] for key in ("date", "race_id", "stage")}
+            for key in ("win_payout", "place_payout", "ticket_payout"):
+                detail[f"delta_{key}_yen"] = (
+                    row[key] - base[key] if row[key] is not None and base[key] is not None else None
+                )
+            yield {**detail, "method": method, "variant": variant, "cohort": cohort, "changes": changed}
+
+
+def run_exclusion(run, inventory_path, output, *, provisional_path=None, weight_path=None, method="M00"):
+    if method not in TARGET_METHODS:
+        raise ValueError(f"対象方式は M00 または M04 を指定してください: {method}")
     manifest_path = run / "manifest.json"
     manifest = read_json(manifest_path)
 
@@ -262,7 +323,7 @@ def run_exclusion(run, inventory_path, output, *, provisional_path=None, weight_
         raise ValueError("保存済みランとスコア方式または購入ポリシーが一致しません")
     races = [
         race for day, (stage, item) in days.items()
-        for race in day_races(run, day, stage, item, artifacts[day.isoformat()], report, excluded)
+        for race in day_races(run, day, stage, item, artifacts[day.isoformat()], report, excluded, method)
     ]
     if report is not None and sum(race.cohort == COHORT for race in races) != report["included_races"]:
         raise ValueError("暫定参考の対象レース数が保存済み集計と一致しません")
@@ -272,43 +333,74 @@ def run_exclusion(run, inventory_path, output, *, provisional_path=None, weight_
         for offset in range(0, len(races), SCORE_BATCH_RACES)
         for batch in [races[offset:offset + SCORE_BATCH_RACES]]
     ]
-    reference = saved_comparison(saved_output("comparison.json"), "reference")
-    provisional = saved_comparison(report["comparison"], COHORT) if report is not None else {
-        **cohort_performance([]), **change_totals([]),
+    reference = saved_output("comparison.json")
+    empty = {**cohort_performance([]), **change_totals([])}
+    expected = {
+        (cohort, stage): (
+            saved_comparison(reference, cohort, method, stage) if cohort == "reference"
+            else saved_comparison(report["comparison"], cohort, method, stage) if report is not None
+            else empty
+        )
+        for cohort in COHORTS for stage in STAGES
     }
-    expected = {COHORT: provisional, "reference": reference}
     columns = weighted_features(weights)
-    stats = coverage_by_feature(races, columns)
+    stats = {
+        stage: coverage_by_feature(
+            (race for race in races if stage == "all" or race.saved["stage"] == stage), columns,
+        )
+        for stage in STAGES
+    }
     groups = feature_groups(columns)
-    results = []
-    baseline = {}
+    results = {stage: [] for stage in STAGES}
+    details = []
+    baseline_metrics = {}
+    baseline_rows = {}
+    baseline_purchases = {}
     for name, kind, affected, variant_weights in weight_variants(weights, groups):
-        replay = evaluate(batches, variant_weights, assessment, baseline=kind == "baseline")
+        is_baseline = kind == "baseline"
+        replay = evaluate(batches, variant_weights, assessment, method=method, baseline=is_baseline)
         for cohort, rows in replay.items():
-            metrics = cohort_performance(rows)
-            if kind == "baseline":
-                verify_summary({**metrics, **change_totals(rows)}, expected[cohort], cohort)
-                baseline[cohort] = metrics
-            deltas = {}
-            for key, value in metrics.items():
-                base = baseline[cohort][key]
-                if value is None or isinstance(value, (int, float)):
-                    deltas[f"delta_{key}"] = value - base if value is not None and base is not None else None
-            unavailable = [feature for feature in affected if stats[cohort][feature]["unevaluable"]]
-            results.append({
-                "variant": name, "kind": kind, "cohort": cohort, "affected_features": affected,
-                "unevaluable": not rows or bool(affected) and len(unavailable) == len(affected),
-                "unevaluable_features": unavailable,
-                "feature_stats": {feature: stats[cohort][feature] for feature in affected},
-                "rank_order_changed_races": sum(row["rank_order_changed"] for row in rows),
-                "purchase_decision_changed_races": sum(row["purchase_changed"] for row in rows),
-                **metrics, **deltas,
-            })
+            if is_baseline:
+                baseline_rows[cohort] = {(row["date"], row["race_id"]): row for row in rows}
+                baseline_purchases[cohort] = {
+                    (row["date"], row["race_id"]) for row in rows
+                    if row["purchase_decision"] == JUDGE_BUY and row["ticket_investment"] is not None
+                }
+            else:
+                details.extend(changed_races(rows, baseline_rows[cohort], method, name, cohort))
+            for stage in STAGES:
+                subset = [row for row in rows if stage == "all" or row["stage"] == stage]
+                key = cohort, stage
+                metrics = cohort_performance(subset)
+                if is_baseline:
+                    verify_summary({**metrics, **change_totals(subset)}, expected[key], f"{cohort}/{stage}")
+                metrics.update(fixed_purchase_metrics(subset, baseline_purchases[cohort]))
+                if is_baseline:
+                    baseline_metrics[key] = metrics
+                deltas = {}
+                for metric, value in metrics.items():
+                    base = baseline_metrics[key][metric]
+                    if value is None or isinstance(value, (int, float)):
+                        deltas[f"delta_{metric}"] = value - base if value is not None and base is not None else None
+                feature_stats = {feature: stats[stage][cohort][feature] for feature in affected}
+                unavailable = [feature for feature, values in feature_stats.items() if values["unevaluable"]]
+                results[stage].append({
+                    "method": method, "stage": stage, "variant": name, "kind": kind, "cohort": cohort,
+                    "affected_features": affected,
+                    "unevaluable": not subset or bool(affected) and len(unavailable) == len(affected),
+                    "unevaluable_features": unavailable, "feature_stats": feature_stats,
+                    "rank_order_changed_races": sum(row["rank_order_changed"] for row in subset),
+                    "purchase_decision_changed_races": sum(row["purchase_changed"] for row in subset),
+                    **metrics, **deltas,
+                })
+    period_results = [row for stage in PERIODS for row in results[stage]]
     payload = {
         "source_code_sha": descriptor["code_sha"], "source_manifest_sha256": sha256_file(manifest_path),
         "effective_weight_sha256": descriptor["weights"]["effective_weight_sha256"],
         "baseline_verified": True, "min_valid_values": MIN_VALID_VALUES,
-        "feature_groups": groups, "feature_stats": stats, "comparison": results,
+        "method": method, "feature_groups": groups, "feature_stats": stats["all"],
+        "period_feature_stats": {stage: stats[stage] for stage in PERIODS},
+        "comparison": results["all"], "period_comparison": period_results,
     }
     output.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(output / ".feature-exclusion-lock.sqlite", timeout=0)) as lock:
@@ -316,10 +408,14 @@ def run_exclusion(run, inventory_path, output, *, provisional_path=None, weight_
         with TemporaryDirectory(dir=output, prefix=".feature-exclusion-") as temporary:
             csv_path = Path(temporary) / "feature_exclusion.csv"
             json_path = Path(temporary) / "feature_exclusion.json"
-            save_csv(csv_path, results)
+            details_path = Path(temporary) / "feature_exclusion_changed_races.json"
+            period_path = Path(temporary) / "feature_exclusion_periods.csv"
+            save_csv(csv_path, results["all"])
+            save_csv(period_path, period_results)
+            save_json(details_path, details)
             save_json(json_path, payload)
-            os.replace(csv_path, output / csv_path.name)
-            os.replace(json_path, output / json_path.name)
+            for path in (csv_path, period_path, details_path, json_path):
+                os.replace(path, output / path.name)
     return payload
 
 
@@ -330,10 +426,11 @@ def main():
     parser.add_argument("--output", type=Path, help="除外検証の出力先（既定値は --run）")
     parser.add_argument("--provisional", type=Path, help="保存済み provisional_comparison.json")
     parser.add_argument("--weights", type=Path, help="run.json と同じ SHA の固定重みファイル")
+    parser.add_argument("--method", choices=TARGET_METHODS, default="M00", help="除外検証の対象方式")
     args = parser.parse_args()
     run_exclusion(args.run, args.inventory, args.output or args.run,
-                  provisional_path=args.provisional, weight_path=args.weights)
-    print("M00 ベースライン一致: provisional_reference, reference")
+                  provisional_path=args.provisional, weight_path=args.weights, method=args.method)
+    print(f"{args.method} ベースライン一致: provisional_reference, reference")
 
 
 if __name__ == "__main__":
