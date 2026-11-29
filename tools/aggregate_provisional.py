@@ -104,6 +104,15 @@ def checked_result(result, roster, original):
     return {"top": top, "payouts": payouts}, None, None
 
 
+def provisional_candidates(records, saved_rows):
+    confirmed = {row["race_id"] for row in saved_rows if row["cohort"] in ("formal", "reference")}
+    return {
+        rid: record for rid, record in records.items()
+        if record["input_grade"] in ("A", "B") and record["result"]["evidence"]["grade"] == "unverified"
+        and result_cohort(record) is None and rid not in confirmed
+    }
+
+
 def collect_day(run, day, item, stage, artifact, root):
     stamp = day.isoformat()
     if artifact["input_sha256"] != digest(item):
@@ -112,12 +121,7 @@ def collect_day(run, day, item, stage, artifact, root):
     score = bundle_reader(run / "scores" / stamp, artifact["scores_manifest_sha256"])
     records = read_json(feature("evidence.json"))
     saved_rows = read_json(score("races.json"))
-    confirmed = {row["race_id"] for row in saved_rows if row["cohort"] in ("formal", "reference")}
-    candidates = {
-        rid: record for rid, record in records.items()
-        if record["input_grade"] in ("A", "B") and record["result"]["evidence"]["grade"] == "unverified"
-        and result_cohort(record) is None and rid not in confirmed
-    }
+    candidates = provisional_candidates(records, saved_rows)
     if not candidates:
         return [], []
 
@@ -199,6 +203,7 @@ def aggregate(run, inventory_path, output, *, only_date=None):
 
     report = {
         "cohort": COHORT, "label": "暫定参考評価", "source_code_sha": manifest["code_sha"],
+        "source_manifest_sha256": sha256_file(run / "manifest.json"),
         "date_filter": only_date.isoformat() if only_date else None,
         "included_races": len(rows) // len(METHODS), "excluded_races": len(exclusions),
         "exclusion_counts": dict(Counter(row["reason"] for row in exclusions)),
