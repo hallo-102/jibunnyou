@@ -12,7 +12,7 @@ AUDIT_SHA = "83052a799cde0313eed0a17c0f2fc2dd056bc44a"
 COMPARISON_SHA = "31a43fa9aa1d018f78de679d3bc17886f22339dd"
 FIXED_JOB_COMMITS = {"full_feature_audit": AUDIT_SHA, "ab_comparison": COMPARISON_SHA}
 FIELDS = {"schema_version", "job_id", "job_type", "commit_sha", "raceday", "input_id", "expires_at", "scope"}
-TYPES = {"healthcheck", "issue16_acceptance", "full_feature_audit", "ab_comparison", "checkpoint_smoke", "prepare_fixture"}
+TYPES = {"healthcheck", "issue16_acceptance", "full_feature_audit", "ab_comparison", "checkpoint_smoke", "prepare_fixture", "validation_inspect"}
 RESUME_FIELDS = {"resume_from", "checkpoint_sha256"}
 SMOKE_INTERRUPT_FIELDS = {"interrupt_after_checkpoint"}
 STATES = {"QUEUED", "WAIT_APPROVAL", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"}
@@ -119,6 +119,11 @@ def authorized(policy, job, request_hash, author_id, *, edited=False):
     fixed = FIXED_JOB_COMMITS.get(job["job_type"])
     if fixed and job["commit_sha"] != fixed:
         return False
+    if job["job_type"] == "validation_inspect":
+        from .validation_inspect import RACEDAY, TARGET
+        return (job["input_id"] == TARGET and job["raceday"] == RACEDAY
+                and policy.get("validation_inspect") is not None
+                and request_hash in policy["approved_requests"])
     if job["job_type"] in INPUT_JOBS:
         entry = policy["inputs"].get(job["input_id"])
         if not entry or entry["raceday"] != job["raceday"]:

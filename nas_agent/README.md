@@ -80,3 +80,31 @@ WorkerはIssueを認証ありで原則60秒、認証なしで原則120秒ごと�
 `prepare_fixture` は導入済みエージェントの `agent_commit` と個別承認で実行します。入力として管理者が読み取り専用の準備用ルートを登録します。ルートの `manifest.json` は `schema_version: 1`、`evaluation_mode`（`formal` または `reference`）、`files_sha256` を持ちます。ハッシュ一覧には `snapshot_index.json`、`capture_evidence.json`、`settled.xlsx` または `settled.json`、使用する `archive/` 以下のファイルをすべて含めます。入力形式は[既存の準備ツール](../tools/prepare_ab_comparison.md)に準拠します。正式評価では各レースに発走前証跡Aを指定します。参考評価では証跡区分の未指定をCとして記録します。
 
 `validation_python` で準備処理を実行し、`<validation_root>/<job_id>/output/` に既存のA・B比較へ渡せるフィクスチャを保存します。生成マニフェストは、レースごとの `input_evidence`、`evaluation_mode`、`original_files_sha256`、`generated_files_sha256` を記録します。管理者は生成後のマニフェストSHAを、次の比較ジョブの入力ポリシーに登録できます。
+
+## 検証状態の読み取り（Issue #61）
+
+`validation_inspect` は固定ルート `/volume1/keiba_nas_agent_validation/period-comparison-20261129/` と、ホストの `feature_exclusion` プロセスを調べます。ジョブ本文には `input_id: "period-comparison-20261129"`、`raceday: "20260809"`、`scope: "offline"`、導入済みエージェントの完全SHAを `commit_sha` に指定します。既存の `inspect` / `approve` で依頼ハッシュを個別承認してください。
+
+管理者ポリシーの `job_types` と `approved_commits` に対象を登録します。次は `validation_inspect` キーの値の例です。フォルダ名、ファイル名、終了行はNAS上の実際の配置・出力に合わせて登録してください。レース別明細は `artifacts` に個別登録します。
+
+```json
+{
+  "folders": {
+    "exclusion": ["exclusion"],
+    "run-107": ["run-107"],
+    "acceptance-20260809": ["acceptance/2026-08-09"]
+  },
+  "logs": {
+    "exclusion/run.log": {"complete": "FINISHED", "error": "FAILED"}
+  },
+  "artifacts": {
+    "validation-artifact-01": "run-107/race-details.csv"
+  }
+}
+```
+
+既存の `artifact_exchange.jobs.validation_inspect` に `validation-inspection.json` と登録した成果物IDを追加してください。成果物は認証情報を含まないことを管理者が確認した UTF-8 テキストに限ります。各ファイルは最大64 MiBです。交換領域のレポートに原ファイルとの対応、対象フォルダ直下のファイル名・サイズ・更新日時（UTC）、各ログの末尾約50行（最大256 KiB、認証情報に該当する行はマスク）、成果物のハッシュが入ります。受領時は `SHA256SUMS` で検証できます。
+
+プロセスはホストの `/proc` から確認します。権限や `hidepid` の制約でプロセスを確認できない場合は `unverifiable`（確認不能）になります。停止を確認でき、登録したいずれかのログの最後の非空行がエラー終了行に一致した場合は `error`、全ログの終了行が完了に一致し、全対象を読み取れた場合は `complete`、それ以外は `unknown` と報告します。ジョブの `SUCCEEDED` は調査の完了を表します。検証自体の状態は `validation_outcome` を参照してください。
+
+ジョブIssueの `validation_delivery` は交換領域への配置が完了すると `delivered` になります。`pending` の場合、worker は承認と配信先を照合して配信を再試行します。

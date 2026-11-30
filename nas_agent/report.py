@@ -53,9 +53,13 @@ def standard_summary(source):
     return summary
 
 
-def public_result(result, *, audit=False):
+def public_result(result, *, audit=False, inspection=False):
     source = result.get("summary", {})
     summary = audit_summary(source) if audit else standard_summary(source)
+    if inspection:
+        statuses = {"validation_process": ("running", "stopped", "unverifiable"),
+                    "validation_outcome": ("complete", "error", "unknown")}
+        return {"summary": {key: source[key] for key, allowed in statuses.items() if source.get(key) in allowed}}
     artifacts = {key: value for key, value in result.get("artifacts_sha256", {}).items()
                  if re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", key) and isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)}
     return {"summary": summary, "artifacts_sha256": artifacts, "drive": {"mode": "dry-run", "reference": None}}
@@ -70,7 +74,8 @@ def record(config, row, *, include_pending=False):
             "status": row["status"], "started_at": row["started_at"], "finished_at": row["finished_at"],
             "heartbeat_at": row["heartbeat_at"], "error_code": row["error_code"],
             "state_history": row.get("history", []),
-            **public_result(result, audit=job["job_type"] == "full_feature_audit")}
+            **public_result(result, audit=job["job_type"] == "full_feature_audit",
+                            inspection=job["job_type"] == "validation_inspect")}
 
 
 def comment(payload):

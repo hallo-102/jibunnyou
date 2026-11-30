@@ -16,6 +16,7 @@ from .github import REQUEST_TIMEOUT, Unavailable
 from .report import record
 from .schema import INPUT_JOBS, TERMINAL, Rejected, authorized, digest, request, timestamp, utcnow
 from .state import State
+from .validation_inspect import KIND as INSPECTION, run as run_inspection
 
 OUTAGE_LIMIT = 300
 AUTHENTICATED_INTERVAL = 60
@@ -34,6 +35,12 @@ def temporary(exc):
     )
 
 
+def policy_pin(policy, job):
+    if job["job_type"] == INSPECTION:
+        return {"target": policy.get(INSPECTION), "exchange": policy.get("artifact_exchange")}
+    return policy["inputs"].get(job["input_id"])
+
+
 class Worker:
     def __init__(self, config, github, backend):
         self.config, self.github, self.backend = config, github, backend
@@ -45,7 +52,11 @@ class Worker:
         number = row["issue_number"]
         pending = "outbox_pending:" + str(number)
         try:
-            atomic_json(beneath(self.spool / "outbox", self.spool / "outbox" / f"{number}.json"), record(self.config, row))
+            payload = record(self.config, row)
+            if json.loads(row["job"])["job_type"] == INSPECTION and row["status"] == "SUCCEEDED":
+                receipt = self.state.meta(f"artifact_delivery_receipt:{row['job_id']}:SUCCEEDED")
+                payload["summary"]["validation_delivery"] = "delivered" if receipt else "pending"
+            atomic_json(beneath(self.spool / "outbox", self.spool / "outbox" / f"{number}.json"), payload)
         except OSError:
             # 結果は既にSQLiteに保存済み。端末状態の配信を計算の停止条件にしない。
             self.state.meta(pending, "1")
@@ -59,10 +70,8 @@ class Worker:
             current_policy = load_policy(self.config["policy_file"])
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             raise Abort(status, "LOCAL_APPROVAL_UNVERIFIABLE") from exc
-        if job["job_type"] in INPUT_JOBS:
-            input_id = job["input_id"]
-            if current_policy["inputs"].get(input_id) != input_pin:
-                raise Abort("INTERRUPTED", "APPROVED_INPUT_CHANGED")
+        if job["job_type"] in INPUT_JOBS | {INSPECTION} and policy_pin(current_policy, job) != input_pin:
+            raise Abort("INTERRUPTED", "APPROVED_INPUT_CHANGED")
         if not authorized(current_policy, job, row["request_hash"], live["user"]["id"], edited=bool(row["edited"])):
             code = "LOCAL_APPROVAL_REVOKED" if running else "LOCAL_APPROVAL_REQUIRED"
             raise Abort(status, code)
@@ -92,6 +101,14 @@ class Worker:
     def deliver(self, row, policy, *, exchange=True, pending_handoff=False):
         job_id = row["job_id"]
         key = "artifact_delivery:" + job_id
+        job = json.loads(row["job"])
+        if job["job_type"] == INSPECTION and exchange:
+            if row["status"] != "SUCCEEDED":
+                return None
+            saved = json.loads(row["result"])["inspection_approval"]
+            if (policy_pin(policy, job) != saved["input"]
+                    or not authorized(policy, job, row["request_hash"], saved["requester_id"])):
+                return None
         try:
             diagnostic = json.loads(self.state.meta("github_failure:" + job_id) or "null")
             source = bundle(self.config, row, diagnostic, getattr(self.github, "token", None),
@@ -100,6 +117,11 @@ class Worker:
                 revision = digest([row["status"], policy["artifact_exchange"]])
                 receipt = f"artifact_delivery_receipt:{job_id}:{row['status']}"
                 if self.state.meta(receipt) != revision:
+                    if job["job_type"] == INSPECTION:
+                        expected = json.loads(row["result"])["artifacts_sha256"]
+                        actual = {name: value for name, value in checksums(source).items() if name not in METADATA}
+                        if expected != actual:
+                            raise Rejected("SAVED_ARTIFACT_SHA_MISMATCH")
                     handoff(self.config, policy, row, source)
                     self.state.meta(receipt, revision)
         except (OSError, Rejected):
@@ -122,7 +144,7 @@ class Worker:
     def deliver_pending(self, row, policy, source, sums, saved, result):
         exchange = policy.get("artifact_exchange")
         job = json.loads(row["job"])
-        if not exchange or not exchange["jobs"].get(job["job_type"]):
+        if job["job_type"] == INSPECTION or not exchange or not exchange["jobs"].get(job["job_type"]):
             return
         policy = self.check_current_approval(job, row, {"user": {"id": saved["requester_id"]}},
                                              saved["input"], running=True)
@@ -209,6 +231,8 @@ class Worker:
             error = result.get("error_code")
             result.pop("input_sha256", None)
             result["artifacts_sha256"] = hashes
+            if job["job_type"] == INSPECTION:
+                result["inspection_approval"] = {"input": saved["input"], "requester_id": saved["requester_id"]}
             row = self.state.set(job_id, "FAILED" if error else "SUCCEEDED", error=error, result=result)
         self.deliver(row, policy)
         self.publish(row)
@@ -305,7 +329,7 @@ class Worker:
 
                 last_good = time.monotonic()
                 try:
-                    self.check_current_approval(job, row, live, policy["inputs"].get(job["input_id"]), running=False)
+                    self.check_current_approval(job, row, live, policy_pin(policy, job), running=False)
                     if timestamp(job["expires_at"]) <= utcnow():
                         raise Abort("CANCELLED", "EXPIRED")
                 except Abort as exc:
@@ -382,6 +406,8 @@ class Worker:
                 try:
                     if job["job_type"] == "checkpoint_smoke":
                         result = run_smoke(self.config, self.state, row, job, control)
+                    elif job["job_type"] == INSPECTION:
+                        result = run_inspection(self.config, job, policy, control, getattr(self.github, "token", None))
                     else:
                         result = self.backend.run(job, policy, control)
                 except Abort as exc:
@@ -390,13 +416,13 @@ class Worker:
                     row = self.state.set(job["job_id"], "INTERRUPTED", error="SMOKE_CHECKPOINT_INTERRUPTED")
                 except (Exception, KeyboardInterrupt) as exc:
                     code = "GITHUB_UNAVAILABLE" if isinstance(exc, Unavailable) else "HANDLER_FAILED"
-                    if job["job_type"] in {"ab_comparison", "checkpoint_smoke"} and isinstance(exc, Rejected):
+                    if job["job_type"] in {"ab_comparison", "checkpoint_smoke", INSPECTION} and isinstance(exc, Rejected):
                         code = str(exc)
                     status = "INTERRUPTED" if isinstance(exc, KeyboardInterrupt) else "FAILED"
                     row = self.state.set(job["job_id"], status, error=code)
                 else:
                     row = self.state.set(job["job_id"], "PENDING_FINALIZATION", result=result,
-                                         finalization={"input": policy["inputs"].get(job["input_id"]),
+                                         finalization={"input": policy_pin(policy, job),
                                                        "requester_id": live["user"]["id"],
                                                        "grace_until": time.time() + last_good + OUTAGE_LIMIT - time.monotonic()})
                     self.finalize(row, policy)

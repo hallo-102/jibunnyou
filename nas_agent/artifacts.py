@@ -11,6 +11,7 @@ from .comparison import ARTIFACTS, sha256
 from .files import atomic_json, beneath, isolated
 from .report import record
 from .schema import Rejected
+from .validation_inspect import ARTIFACT_NAMES, KIND, REPORT, ROOT
 
 METADATA = {"nas-agent-status.json", "failure-diagnostics.json", "execution.log"}
 AUDIT_FILES = {
@@ -20,6 +21,7 @@ AUDIT_FILES = {
     "time_speed_audit.md", "jockey_condition_audit.md", "integration_audit.md", "full_feature_audit.md",
 }
 FILES = {
+    KIND: {REPORT, *ARTIFACT_NAMES},
     "healthcheck": set(),
     "checkpoint_smoke": {"result.json", "checkpoint.json"},
     "full_feature_audit": AUDIT_FILES,
@@ -47,6 +49,8 @@ def validate_exchange(policy):
     protected = [policy["production_root"]]
     for entry in policy["inputs"].values():
         protected.extend(entry[key] for key in ("root", "reference_root") if entry.get(key))
+    if policy.get(KIND):
+        protected.append(ROOT)
     isolated(root, protected)
     for kind, names in exchange["jobs"].items():
         if (kind not in FILES or not isinstance(names, list)
