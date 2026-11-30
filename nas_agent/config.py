@@ -6,6 +6,7 @@ import re
 
 from .files import admin_json, isolated, private_json
 from .schema import AUDIT_SHA, REPOSITORY, TYPES, Rejected, timestamp
+from .validation_inspect import KIND, ROOT, validate_policy as validate_inspection
 
 CODE_ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,6 +36,10 @@ def load_config(path, role):
         protected = [CODE_ROOT, policy["production_root"], *[entry["root"] for entry in policy["inputs"].values()],
                      *[entry["reference_root"] for entry in policy["inputs"].values() if entry.get("reference_root")]]
         roots = [isolated(config[key], protected) for key in ("state_dir", "spool_dir", "checkout_root", "validation_root")]
+        if policy.get(KIND):
+            # The existing validation workspace may be the parent of the inspected run.
+            for key in ("state_dir", "spool_dir", "checkout_root"):
+                isolated(config[key], [ROOT])
         for index, left in enumerate(roots):
             isolated(left, roots[index + 1:])
     else:
@@ -67,6 +72,8 @@ def load_policy(path):
     if type(policy.get("allow_build", False)) is not bool:
         raise Rejected("INVALID_BUILD_APPROVAL")
     for grant in policy.get("grants", []):
+        if grant.get("job_type") == KIND:
+            raise Rejected("INVALID_PREAPPROVAL_GRANT")
         if "inputs" in grant:
             if (set(grant) != {"job_type", "commit_sha", "inputs", "expires_at"}
                     or grant["job_type"] != "full_feature_audit" or grant["commit_sha"] != AUDIT_SHA
@@ -104,4 +111,5 @@ def load_policy(path):
             raise Rejected("INVALID_EXECUTION_WINDOW")
     from .artifacts import validate_exchange
     validate_exchange(policy)
+    validate_inspection(policy)
     return policy
