@@ -149,7 +149,29 @@ def top_diagnostics(scored, portfolios):
     return pd.DataFrame(rows)
 
 
-def replay_workbook(path, output, pipeline, exclusion, modules, weights_by_name, summary):
+def compare_experiments(paths):
+    keys = ["variant", *KEYS]
+    first, second = (
+        pd.read_csv(path / "horses.csv", dtype={"rid_str": str}).set_index(keys).sort_index()
+        for path in paths
+    )
+    if not first.index.is_unique or not first.index.equals(second.index):
+        raise ValueError("候補間でバリアント・レースID・馬番のキーが不一致")
+    horse_counts = first[["score", "rank"]].ne(second[["score", "rank"]]).groupby("variant").sum()
+    horse_counts = horse_counts.rename(columns={"score": "score_horses", "rank": "rank_horses"})
+    for count in (5, 6):
+        memberships = [
+            frame.get("portfolio_rank", frame["rank"]).le(count) for frame in (first, second)
+        ]
+        horse_counts[f"top{count}_races"] = (
+            memberships[0].ne(memberships[1]).groupby(["variant", "rid_str"]).any()
+            .groupby("variant").sum()
+        )
+    return horse_counts
+
+
+def replay_workbook(path, output, pipeline, exclusion, modules, weights_by_name, summary,
+                    *, compare_ambiguous=False):
     date = summary["date"]
     book = pd.read_excel(path, sheet_name=None, engine="openpyxl")
     saved = normalize_keys(book["今走レース情報"], pipeline, "今走")
@@ -219,18 +241,37 @@ def replay_workbook(path, output, pipeline, exclusion, modules, weights_by_name,
     summary["status"] = ("identified" if len(matches) == 1 else
                          "ambiguous" if matches else
                          "unverifiable" if missing or not summary["saved_five_block_rank"] else "no_match")
-    if len(matches) == 1:
-        code, name, mode, final_mode = matches[0]
+    if len(matches) != 1 and not (compare_ambiguous and len(matches) == 2):
+        return
+
+    paths = []
+    for code, name, mode, final_mode in matches:
         weights, metadata = weights_by_name[name]
+        folder = "exclusions"
+        if len(matches) == 2:
+            folder += f"-{code}-{name}-{mode}-{final_mode}"
+        path = output / folder
         result = run(
-            inputs_by_code[code], pipeline, weights, exclusion, output / "exclusions",
+            inputs_by_code[code], pipeline, weights, exclusion, path,
             metadata={**metadata, "feature_commit": FEATURE_REFS[code], "rank_mode": mode,
                       "final_rank_mode": final_mode},
             five_block_rank_mode=mode, final_rank_mode=final_mode, saved_portfolios=portfolios,
         )
         if len(result["variants"]) != 116:
-            raise RuntimeError("確定世代で116バリアントを完了できませんでした")
-        summary["exclusion_variants"] = len(result["variants"])
+            raise RuntimeError("一致候補で116バリアントを完了できませんでした")
+        paths.append(path)
+
+    summary["exclusion_variants"] = 116 * len(paths)
+    if len(paths) == 2:
+        differences = compare_experiments(paths)
+        differences.to_csv(output / "experiment_comparison.csv", encoding="utf-8-sig")
+        same = differences.eq(0).all(axis=1)
+        summary["experiment_comparison"] = {
+            "status": "common" if same.all() else "different",
+            "identical_variants": int(same.sum()),
+            "mismatches": differences.sum().to_dict(),
+            "candidate_outputs": [path.name for path in paths],
+        }
 
 
 def write_json(path, value):
@@ -241,6 +282,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workbooks", nargs="+", type=Path, help="YYYYMMDD_plain.xlsx")
     parser.add_argument("--output", required=True, type=Path, help="新規出力ディレクトリ")
+    parser.add_argument("--compare-ambiguous", action="store_true",
+                        help="M00一致が2候補の日に両候補で除外を実行し比較")
     args = parser.parse_args()
     dates = []
     for path in args.workbooks:
@@ -265,7 +308,8 @@ def main():
         summary = {"date": date, "workbook": path.name, "features": {}, "candidates": [], "exclusion_variants": 0}
         try:
             summary["input_sha256"] = sha256_file(path)
-            replay_workbook(path, output, pipeline, exclusion, modules, weights, summary)
+            replay_workbook(path, output, pipeline, exclusion, modules, weights, summary,
+                            compare_ambiguous=args.compare_ambiguous)
         except (BadZipFile, KeyError, OSError, ValueError) as error:
             summary.update(status="unverifiable", error=str(error))
         write_json(output / "generation.json", summary)
@@ -274,7 +318,8 @@ def main():
     write_json(args.output / "batch.json", {
         "weights": {name: metadata for name, (_, metadata) in weights.items()}, "days": results,
     })
-    return int(any(day["status"] != "identified" for day in results))
+    return int(any(day["status"] != "identified" and "experiment_comparison" not in day
+                   for day in results))
 
 
 if __name__ == "__main__":

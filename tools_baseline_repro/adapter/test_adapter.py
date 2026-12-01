@@ -150,3 +150,26 @@ def test_dense_final_rank_retains_fixed_size_top_members():
     for count in (5, 6):
         assert adapter.portfolio_changes(dense, scored, "rank", count) == {"race": (set(), set())}
     assert scored["rank"].tolist() == list(range(1, 8))
+
+
+def test_experiment_comparison_uses_keyed_scores_and_top_membership(tmp_path):
+    from tools_baseline_repro.adapter.generations import compare_experiments
+
+    first = pd.DataFrame({
+        "variant": ["M00"] * 7,
+        "rid_str": ["race"] * 7,
+        "馬番": range(1, 8),
+        "score": [90, 90, 90, 90, 90, 90, 50],
+        "rank": [1, 1, 1, 1, 1, 1, 2],
+        "portfolio_rank": range(1, 8),
+    })
+    second = first.copy()
+    second["portfolio_rank"] = [1, 2, 3, 4, 6, 5, 7]
+    second.loc[6, ["score", "rank"]] = [40, 3]
+    paths = [tmp_path / name for name in ("first", "second")]
+    for path, frame in zip(paths, (first, second.iloc[::-1]), strict=True):
+        path.mkdir()
+        frame.to_csv(path / "horses.csv", index=False)
+    assert compare_experiments(paths).loc["M00"].to_dict() == {
+        "score_horses": 1, "rank_horses": 1, "top5_races": 1, "top6_races": 0,
+    }
