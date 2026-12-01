@@ -18,7 +18,7 @@ import pandas as pd
 from model_registry import load_model_spec, sha256_file, validate_effective_weights
 from tokutyouryou_keisann.baseline import load_effective_weights_file
 from tools_baseline_repro.adapter.__main__ import KEYS, run, top_members
-from tools_baseline_repro.adapter.ranking import apply_five_block_rank
+from tools_baseline_repro.adapter.ranking import apply_final_rank, apply_five_block_rank
 from tools_baseline_repro.reproduce import compare, reproduce
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -139,7 +139,7 @@ def recalculate(saved, book, date, module):
 def top_diagnostics(scored, portfolios):
     rows = []
     for count, reference in portfolios.items():
-        actual = top_members(scored, "rank", count)
+        actual = top_members(scored, "portfolio_rank" if "portfolio_rank" in scored else "rank", count)
         for race, expected in reference.items():
             horses = actual.get(race, set())
             rows.append({
@@ -179,7 +179,7 @@ def replay_workbook(path, output, pipeline, exclusion, modules, weights_by_name,
         for name, (weights, _) in weights_by_name.items():
             scored = reproduce(inputs, pipeline, weights, None) if inputs is not None and not missing else None
             for mode in RANK_MODES:
-                candidate = {"feature_code": code, "weights": name, "rank_mode": mode, "matches": False}
+                candidate = {"feature_code": code, "weights": name, "rank_mode": mode, "final_rank_mode": "unique", "matches": False}
                 summary["candidates"].append(candidate)
                 if scored is None:
                     candidate["status"] = "scoring_inputs_missing" if missing else "feature_recalculation_failed"
@@ -198,17 +198,35 @@ def replay_workbook(path, output, pipeline, exclusion, modules, weights_by_name,
                 )
                 candidate.update(stages=stages, top_mismatch_races=top_counts, matches=accepted)
                 if accepted:
-                    matches.append((code, name, mode))
+                    matches.append((code, name, mode, "unique"))
+                elif (
+                    code_matches and not any(top_counts.values())
+                    and all(stages.get(stage) == {"compared": len(saved), "mismatches": 0}
+                            for stage in ("score", "five_block_rank"))
+                    and stages["rank"]["mismatches"] > 0
+                    and saved["rank"].notna().all()
+                ):
+                    dense = apply_final_rank(replay, "dense")
+                    dense_report, dense_stages = compare(saved, dense)
+                    dense_report["reproduced_portfolio_rank"] = dense["portfolio_rank"]
+                    dense_report.to_csv(folder / "m00_final_rank_dense.csv", index=False, encoding="utf-8-sig")
+                    dense_matches = dense_stages["rank"]["mismatches"] == 0
+                    summary["candidates"].append({
+                        **candidate, "final_rank_mode": "dense", "stages": dense_stages, "matches": dense_matches,
+                    })
+                    if dense_matches:
+                        matches.append((code, name, mode, "dense"))
     summary["status"] = ("identified" if len(matches) == 1 else
                          "ambiguous" if matches else
                          "unverifiable" if missing or not summary["saved_five_block_rank"] else "no_match")
     if len(matches) == 1:
-        code, name, mode = matches[0]
+        code, name, mode, final_mode = matches[0]
         weights, metadata = weights_by_name[name]
         result = run(
             inputs_by_code[code], pipeline, weights, exclusion, output / "exclusions",
-            metadata={**metadata, "feature_commit": FEATURE_REFS[code], "rank_mode": mode},
-            five_block_rank_mode=mode,
+            metadata={**metadata, "feature_commit": FEATURE_REFS[code], "rank_mode": mode,
+                      "final_rank_mode": final_mode},
+            five_block_rank_mode=mode, final_rank_mode=final_mode, saved_portfolios=portfolios,
         )
         if len(result["variants"]) != 116:
             raise RuntimeError("確定世代で116バリアントを完了できませんでした")

@@ -134,3 +134,19 @@ def test_dense_five_block_rank_uses_display_ties_and_keeps_final_rank():
     pd.testing.assert_series_equal(dense["rank"], scored["rank"])
     assert adapter.apply_five_block_rank(scored, "unique")["five_block_rank"].tolist() == [1, 2, 3, 1]
     assert scored["five_block_rank"].tolist() == [1, 2, 3, 1]
+
+
+def test_dense_final_rank_retains_fixed_size_top_members():
+    scored = pd.DataFrame({
+        "rid_str": ["race"] * 7,
+        "馬番": range(1, 8),
+        "score": [90.0, 90.0, 80.0, 70.0, 60.0, 60.0, 50.0],
+        "rank": range(1, 8),
+        "five_block_rank": [2, 1, 3, 4, 5, 6, 7],
+    })
+    dense = adapter.apply_final_rank(scored, "dense")
+    assert dense["rank"].tolist() == [1, 1, 2, 3, 4, 4, 5]
+    pd.testing.assert_series_equal(dense["five_block_rank"], scored["five_block_rank"])
+    for count in (5, 6):
+        assert adapter.portfolio_changes(dense, scored, "rank", count) == {"race": (set(), set())}
+    assert scored["rank"].tolist() == list(range(1, 8))

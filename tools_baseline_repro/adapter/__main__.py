@@ -11,7 +11,7 @@ import pandas as pd
 
 from model_registry import normalized_weights_sha256, sha256_file, validate_effective_weights
 from tokutyouryou_keisann.baseline import load_effective_weights_file
-from tools_baseline_repro.adapter.ranking import apply_five_block_rank
+from tools_baseline_repro.adapter.ranking import apply_final_rank, apply_five_block_rank
 from tools_baseline_repro.reproduce import compare, reproduce
 
 KEYS = ["rid_str", "馬番"]
@@ -28,7 +28,7 @@ def top_members(frame, rank_column, count):
 
 
 def portfolio_changes(horses, baseline, rank_column, count):
-    current = top_members(horses, "rank", count)
+    current = top_members(horses, "portfolio_rank" if "portfolio_rank" in horses else "rank", count)
     reference = top_members(baseline, rank_column, count)
     return {
         race: (current.get(race, set()) - reference.get(race, set()),
@@ -47,7 +47,7 @@ def summarize(horses, baseline):
         rank_abs_delta_sum=("rank_delta", lambda delta: delta.abs().sum()),
     )
     for count in TOP_COUNTS:
-        changes = portfolio_changes(horses, baseline, "rank", count)
+        changes = portfolio_changes(horses, baseline, "portfolio_rank" if "portfolio_rank" in baseline else "rank", count)
         races[f"top{count}_added"] = [" ".join(map(str, sorted(changes[race][0]))) for race in races.index]
         races[f"top{count}_removed"] = [" ".join(map(str, sorted(changes[race][1]))) for race in races.index]
         races[f"top{count}_entrants"] = [len(changes[race][0]) for race in races.index]
@@ -89,7 +89,7 @@ def percentile_report(saved, scored, contributions, pipeline):
 
 
 def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, contributions=None,
-        metadata=None, m00_only=False, accept_20261129=False, five_block_rank_mode="unique"):
+        metadata=None, m00_only=False, accept_20261129=False, five_block_rank_mode="unique", final_rank_mode="unique", saved_portfolios=None):
     if "rank" not in saved and "予想順位" in saved:
         saved = saved.rename(columns={"予想順位": "rank"})
     saved = saved.reset_index(drop=True)
@@ -104,17 +104,26 @@ def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, 
     _, _, _, baseline_weights = next(variants)
     def score(variant_weights):
         scored = reproduce(saved, pipeline, variant_weights, popularity_column)
-        return apply_five_block_rank(scored, five_block_rank_mode)
+        return apply_final_rank(apply_five_block_rank(scored, five_block_rank_mode), final_rank_mode)
 
     baseline = score(baseline_weights)
     report, stages = compare(saved, baseline)
     percentiles, percentile_counts = percentile_report(saved, baseline, contributions, pipeline)
 
     saved_rank = saved.assign(rank=pd.to_numeric(saved["rank"], errors="coerce"))
-    top_mismatches = {
-        f"top{count}": sum(any(change) for change in portfolio_changes(baseline, saved_rank, "rank", count).values())
-        for count in TOP_COUNTS
-    }
+    top_mismatches = {}
+    for count in TOP_COUNTS:
+        if saved_portfolios is None:
+            count_diff = sum(any(change) for change in portfolio_changes(
+                baseline, saved_rank, "rank", count,
+            ).values())
+        else:
+            rank_column = "portfolio_rank" if "portfolio_rank" in baseline else "rank"
+            current = top_members(baseline, rank_column, count)
+            reference = saved_portfolios[count]
+            count_diff = sum(current.get(race, set()) != reference.get(race, set())
+                             for race in set(current) | set(reference))
+        top_mismatches[f"top{count}"] = count_diff
     races = saved["rid_str"].nunique()
     checked_stages = ("score", "rank", "five_block_rank")
     baseline_matches = not any(top_mismatches.values()) and all(
@@ -148,6 +157,8 @@ def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, 
     ):
         scored = baseline if kind == "baseline" else score(variant_weights)
         horses = scored[[*KEYS, "score", "score_raw", "rank"]].copy()
+        if "portfolio_rank" in scored:
+            horses["portfolio_rank"] = scored["portfolio_rank"]
         horses["variant"] = name
         horses["score_delta"] = (horses["score"] - baseline["score"]).round(2)
         horses["rank_delta"] = horses["rank"] - baseline["rank"]
