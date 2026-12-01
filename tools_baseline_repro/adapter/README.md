@@ -37,3 +37,5 @@ M00の表示score、最終rank、5ブロック順位が全頭一致し、保存�
 ```bash
 PYTHONPATH=../jibunnyou-pr58 python -m pytest -q tools_baseline_repro/adapter/test_adapter.py
 ```
+
+通常実行はM00が受入条件を満たした場合に除外バリアントへ進む。不合格時は `m00_comparison.csv`、`m00_percentiles.csv`、`summary.json` を保存して停止する。`--m00-only` を指定すると、合否にかかわらず同じ照合診断だけを書き出す。終了コードはどちらの実行でも受入判定に従う。

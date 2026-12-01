@@ -90,6 +90,25 @@ def test_variants_reuse_production_scoring_and_keep_conditions_fixed(production,
     assert pd.read_csv(output / "races.csv").shape[0] == 2 * 116
 
 
+    rejected = saved.assign(score=saved["score"] + 1)
+    for folder, frame, options, matched in (
+        ("rejected", rejected, {}, False),
+        ("diagnostic", saved, {"m00_only": True}, True),
+        ("wrong_cohort_size", saved, {"accept_20261129": True}, True),
+    ):
+        destination = tmp_path / folder
+        calls.clear()
+        diagnostics = adapter.run(frame, pipeline, weights, exclusion, destination,
+                                  popularity_column="採点時人気", **options)
+        assert len(calls) == 1
+        assert diagnostics["baseline_matches"] is matched
+        assert not diagnostics["acceptance_20261129"]
+        assert diagnostics["variants"] == []
+        assert {path.name for path in destination.iterdir()} == {
+            "m00_comparison.csv", "m00_percentiles.csv", "summary.json",
+        }
+
+
 def test_top_membership_tracks_swaps_and_ignores_order_within_top():
     baseline = pd.DataFrame({"rid_str": "race", "馬番": range(1, 8), "rank": range(1, 8)})
     horses = baseline.assign(rank=[2, 1, 3, 4, 6, 7, 5], score_delta=0.0)

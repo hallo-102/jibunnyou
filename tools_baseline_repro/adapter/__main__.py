@@ -87,7 +87,8 @@ def percentile_report(saved, scored, contributions, pipeline):
     }
 
 
-def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, contributions=None, metadata=None):
+def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, contributions=None,
+        metadata=None, m00_only=False, accept_20261129=False):
     if "rank" not in saved and "予想順位" in saved:
         saved = saved.rename(columns={"予想順位": "rank"})
     saved = saved.reset_index(drop=True)
@@ -116,6 +117,26 @@ def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, 
         for name in checked_stages
     )
 
+    summary = {
+        "races": races, "horses": len(saved), "weights": metadata, "feature_groups": groups,
+        "variants": [], "stages": stages, "percentiles": percentile_counts,
+        "top_mismatch_races": top_mismatches, "baseline_matches": baseline_matches,
+        "acceptance_20261129": baseline_matches and races == 18 and len(saved) == 253,
+    }
+    output.mkdir(parents=True, exist_ok=False)
+    report.to_csv(output / "m00_comparison.csv", index=False, encoding="utf-8-sig")
+    percentiles.to_csv(output / "m00_percentiles.csv", index=False, encoding="utf-8-sig")
+
+    def write_summary():
+        (output / "summary.json").write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+    accepted = summary["acceptance_20261129"] if accept_20261129 else baseline_matches
+    if m00_only or not accepted:
+        write_summary()
+        return summary
+
     horse_tables, race_tables, variant_info = [], [], []
     for name, kind, affected, variant_weights in chain(
         [("M00", "baseline", [], baseline_weights)], variants
@@ -138,19 +159,13 @@ def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, 
     overall = totals[numeric].sum().assign(races=totals.size())
     overall["mean_absolute_score_delta"] = overall["score_abs_delta_sum"] / overall["horses"]
     overall["mean_absolute_rank_delta"] = overall["rank_abs_delta_sum"] / overall["horses"]
-    summary = {
-        "races": races, "horses": len(saved), "weights": metadata, "feature_groups": groups,
-        "variants": variant_info, "stages": stages, "percentiles": percentile_counts,
-        "top_mismatch_races": top_mismatches, "baseline_matches": baseline_matches,
-        "acceptance_20261129": baseline_matches and races == 18 and len(saved) == 253,
-    }
-    output.mkdir(parents=True, exist_ok=False)
     for name, table in (
         ("horses", pd.concat(horse_tables, ignore_index=True)), ("races", race_table),
-        ("overall", overall.reset_index()), ("m00_comparison", report), ("m00_percentiles", percentiles),
+        ("overall", overall.reset_index()),
     ):
         table.to_csv(output / f"{name}.csv", index=False, encoding="utf-8-sig")
-    (output / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    summary["variants"] = variant_info
+    write_summary()
     return summary
 
 
@@ -162,6 +177,7 @@ def main():
     parser.add_argument("--scoring-popularity-column", help="採点時に使用した人気列")
     parser.add_argument("--contributions", type=Path, help="特徴量スコア寄与のUTF-8 CSV")
     parser.add_argument("--accept-20261129", action="store_true", help="18レース・253頭も終了コードで検証")
+    parser.add_argument("--m00-only", action="store_true", help="M00の照合診断のみを出力")
     args = parser.parse_args()
 
     try:
@@ -180,8 +196,10 @@ def main():
     summary = run(
         read_csv(args.csv), pipeline, weights, exclusion, args.output,
         popularity_column=args.scoring_popularity_column,
+        m00_only=args.m00_only, accept_20261129=args.accept_20261129,
         contributions=read_csv(args.contributions) if args.contributions else None,
-        metadata={**metadata, "input_file_sha256": source_sha, "input_csv_sha256": sha256_file(args.csv),
+        metadata={**metadata, "model_name": spec.model_name, "scoring_model_version": pipeline.SCORING_MODEL_VERSION,
+                  "input_file_sha256": source_sha, "input_csv_sha256": sha256_file(args.csv),
                   "scoring_popularity_column": args.scoring_popularity_column},
     )
     result = "acceptance_20261129" if args.accept_20261129 else "baseline_matches"
