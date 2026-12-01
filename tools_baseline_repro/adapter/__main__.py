@@ -11,6 +11,7 @@ import pandas as pd
 
 from model_registry import normalized_weights_sha256, sha256_file, validate_effective_weights
 from tokutyouryou_keisann.baseline import load_effective_weights_file
+from tools_baseline_repro.adapter.ranking import apply_five_block_rank
 from tools_baseline_repro.reproduce import compare, reproduce
 
 KEYS = ["rid_str", "馬番"]
@@ -88,7 +89,7 @@ def percentile_report(saved, scored, contributions, pipeline):
 
 
 def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, contributions=None,
-        metadata=None, m00_only=False, accept_20261129=False):
+        metadata=None, m00_only=False, accept_20261129=False, five_block_rank_mode="unique"):
     if "rank" not in saved and "予想順位" in saved:
         saved = saved.rename(columns={"予想順位": "rank"})
     saved = saved.reset_index(drop=True)
@@ -101,7 +102,11 @@ def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, 
     groups = exclusion.feature_groups(columns)
     variants = exclusion.weight_variants(weights, groups)
     _, _, _, baseline_weights = next(variants)
-    baseline = reproduce(saved, pipeline, baseline_weights, popularity_column)
+    def score(variant_weights):
+        scored = reproduce(saved, pipeline, variant_weights, popularity_column)
+        return apply_five_block_rank(scored, five_block_rank_mode)
+
+    baseline = score(baseline_weights)
     report, stages = compare(saved, baseline)
     percentiles, percentile_counts = percentile_report(saved, baseline, contributions, pipeline)
 
@@ -141,7 +146,7 @@ def run(saved, pipeline, weights, exclusion, output, *, popularity_column=None, 
     for name, kind, affected, variant_weights in chain(
         [("M00", "baseline", [], baseline_weights)], variants
     ):
-        scored = baseline if kind == "baseline" else reproduce(saved, pipeline, variant_weights, popularity_column)
+        scored = baseline if kind == "baseline" else score(variant_weights)
         horses = scored[[*KEYS, "score", "score_raw", "rank"]].copy()
         horses["variant"] = name
         horses["score_delta"] = (horses["score"] - baseline["score"]).round(2)

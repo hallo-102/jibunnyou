@@ -119,3 +119,18 @@ def test_top_membership_tracks_swaps_and_ignores_order_within_top():
     assert result["top5_changed"] == result["top6_changed"] == 1
     assert result["rank_changed"] == 5
     assert result["rank_abs_delta_sum"] == 6
+
+
+def test_dense_five_block_rank_uses_display_ties_and_keeps_final_rank():
+    scored = pd.DataFrame({
+        "rid_str": ["one", "one", "one", "two"],
+        "five_block_score": [40.33, 40.33, 20.10, 10.00],
+        "five_block_score_raw": [40.334, 40.331, 20.100, 10.000],
+        "five_block_rank": [1, 2, 3, 1],
+        "rank": [3, 1, 2, 1],
+    })
+    dense = adapter.apply_five_block_rank(scored, "dense")
+    assert dense["five_block_rank"].tolist() == [1, 1, 2, 1]
+    pd.testing.assert_series_equal(dense["rank"], scored["rank"])
+    assert adapter.apply_five_block_rank(scored, "unique")["five_block_rank"].tolist() == [1, 2, 3, 1]
+    assert scored["five_block_rank"].tolist() == [1, 2, 3, 1]

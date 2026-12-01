@@ -39,3 +39,40 @@ PYTHONPATH=../jibunnyou-pr58 python -m pytest -q tools_baseline_repro/adapter/te
 ```
 
 通常実行はM00が受入条件を満たした場合に除外バリアントへ進む。不合格時は `m00_comparison.csv`、`m00_percentiles.csv`、`summary.json` を保存して停止する。`--m00-only` を指定すると、合否にかかわらず同じ照合診断だけを書き出す。終了コードはどちらの実行でも受入判定に従う。
+
+## 通常版ワークブックの世代照合と特徴量除外（Issue #74）
+
+PR #71 のアダプターを含むチェックアウトから、上記と同じ PR #58 の固定
+worktree を `PYTHONPATH` に設定して実行する。Git 履歴に記載した固定コミットが
+含まれていることと、Python に `openpyxl` があることが必要。
+
+```bash
+PYTHONPATH=../jibunnyou-pr58 python -m tools_baseline_repro.adapter.generations \
+  /path/to/20260801_plain.xlsx /path/to/20260829_plain.xlsx \
+  --output /path/to/new-batch-directory
+```
+
+ファイル名の YYYYMMDD は過去走の抽出基準日。世代の判定には使わない。
+各ブックのレースID別明細から、開催日より前の行に限定して Issue #73 の6特徴量を
+再計算する。馬場分類修正の直前 `9051a5f` と直後 `2f0295e` の特徴量コードを使う。
+保存されている同名特徴量は欠損位置を含めて照合し、その他の採点入力は今走シートから
+読み込む。入力列が不足する場合は不足列を記録する。
+
+Git の本番設定が指定する `20260730` と `20260817` の重みをそれぞれファイルと
+実効重みの SHA-256 で検証する。特徴量コード、重み、表示5ブロックscoreの
+デンス順位と丸め前score等による既存の一意順位を組み合わせ、計8候補を照合する。
+5ブロック順位方式は参照列に適用し、legacy 採点の最終rankは既存処理で求める。
+
+保存score・最終rank・5ブロック順位の全頭一致と、買い目シートのTOP5/TOP6の
+全レース一致が必要。今走とTARGETの保存score・最終rankも事前に照合する。
+買い目にだけ存在するレースは、予想状態が `NO_PREDICTION` で上位馬番が
+全て空欄の場合に限り集計対象から外す。採点時人気は Issue #73 と同じく指定しない。
+
+- `batch.json` と日別の `generation.json` に候補ごとの一致状況、欠落列、
+  確定可否と除外バリアント数を記録する。
+- 採点できた候補では `m00_comparison.csv` と `m00_top.csv` に馬別段階差・
+  レース別の保存上位馬番との照合を出力する。
+- 完全一致が1候補の日のみ、`exclusions/` にM00を含む116バリアントの
+  馬別・レース別・日別集計を出力する。複数一致は `ambiguous`、
+  照合に必要なデータが不足する日は `unverifiable`、一致候補がない日は
+  `no_match`。全日確定時のみ終了コード0を返す。
