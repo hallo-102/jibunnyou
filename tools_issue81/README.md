@@ -4,6 +4,7 @@
 
 ```bash
 python -m tools_issue81 save-pre STORE PRE_INPUT
+python -m tools_issue81 freeze-pre STORE SELECTION.json
 python -m tools_issue81 save-post STORE POST_INPUT
 python -m tools_issue81 report STORE INDEX.json
 python -m unittest tools_issue81.test_validation
@@ -11,16 +12,18 @@ python -m unittest tools_issue81.test_validation
 
 ## 発走前
 
-`PRE_INPUT` は1レース分の実行出力を含む。時刻はタイムゾーン付きISO 8601。公開単位は `STORE/YYYYMMDD/レースID/pre_race/スナップショットID/`。初回保存は発走予定時刻以前に行い、既存の同一原本・同一証跡は同じIDで再送できる。異なる内容には別IDが必要。買い目の生成に着順や確定人気は使わない。
+`PRE_INPUT` は1レース分の実行出力を含む。時刻はタイムゾーン付きISO 8601。公開単位は `STORE/YYYYMMDD/レースID/pre_race/スナップショットID/`。初回保存は発走予定時刻より前に行い、既存の同一原本・同一証跡は同じIDで再送できる。異なる内容には別の候補IDを使用する。初回の予定時刻をレース単位で固定する。買い目の生成に着順や確定人気は使わない。
 
 - `original.xlsx` は発走前のExcel。SHA256をメタデータと照合する。
 - `meta.json` は `day` (YYYYMMDD)、`race_id`、`id`、`generated_at`、`decision_at`、`fixed_at`、`scheduled_start_at`、`original_excel_sha256`、`race_class`、`eligible`、`feature_columns`、`grades`、`models` を持つ。後者2項目は V00/V01 をキーにする。
-- 各モデルは `configured_model_name`、`actual_model_name`、`configured_weight_sha256`、`actual_weight_file_sha256`、`actual_effective_weight_sha256`、`runtime_config_sha256`、`runtime_source_sha256`（ファイル名→SHA256）、`feature_code_commit`、`scoring_code_commit` を持つ。値は実行側から渡す。設定と使用重みの相違を検知すると該当方式を保留する。
-- `predictions.csv` は `model_id,horse_no,predicted_rank,selection_rank,pre_popularity,odds_observed_at` を含む。スコア、丸め前スコア、発走前オッズ等の追加列も保持する。選定順位は1始まりの一意順位。人気や観測時刻の空欄は判断材料の欠落として記録する。
-- `features.csv` は `model_id,horse_no`、101特徴量の各列と、`missing_features,imputation_status,total_raw,score_raw,extra_penalty,favorite_risk,rest_dist_risk,dl_score,dl_bonus,best_weight_total,five_block_rank,data_confidence` を含む。欠損の値はそのまま保持する。
+- 各モデルは `configured_model_name`、`actual_model_name`、`configured_weight_sha256`、`actual_weight_file_sha256`、`actual_effective_weight_sha256`、`runtime_config_sha256`、`runtime_source_sha256`（ファイル名→SHA256）、`feature_code_commit`、`scoring_code_commit` を持つ。値は実行側で `connection.capture_model` により取得できる。実使用採点コミット、実行ソースSHA256、重み実体と実効重みを固定世代と照合する。違反した保存版は評価対象にできない。
+- `predictions.csv` は `model_id,horse_no,predicted_rank,selection_rank,pre_popularity,pre_win_odds,odds_observed_at,score,display_rank_method,target_rating_percentile,target_recent3_time_idx` を含む。スコア、丸め前スコア、発走前オッズ等の追加列も保持する。選定順位は1始まりの一意順位。人気や観測時刻の空欄は判断材料の欠落として記録する。
+- `features.csv` は `model_id,horse_no`、101特徴量の各列と、`missing_features,imputation_status,total_raw,score_raw,extra_penalty,favorite_risk,rest_dist_risk,dl_score,dl_bonus,best_weight_total,five_block_rank,data_confidence,risk_score` を含む。正式な101項目名を照合する。 `missing_features` はJSON配列、 `imputation_status` は欠損特徴名をキーとするJSONオブジェクト（`imputed/unfilled/unknown`）。数値や欠損状態が不整合の場合は拒否する。
 - `decisions.csv` は T00〜T03 と F01〜F03 の判定・理由・買い目・仮想投資額を記録する。T03が優先候補、T00が基準。F01〜F03はT03の人気重複ルールの補助比較。
 
-実使用情報と入力一式を本番ランタイムから供給する箇所は第2段階の作業。現段階のCLIは受け取った証跡を保存する。予想実行環境とライブ連携は未検証。
+`meta.json` の `versions` は `policy.VERSIONS` に固定する。馬番で突合し、人気・単勝オッズ・取得時刻がV00/V01で一致することを確認する。S判定と一意順位の根拠を保存前に再確認する。F03は5頭を識別でき、オッズが有効で人気順との逆転や5位境界同値がない場合に下位人気の重複を許容する。
+
+`SELECTION.json` は `day,race_id,snapshot_id`。 `freeze-pre` は信頼するシステム時計で発走前に一度だけ、選択ID・選択時刻・候補manifestのSHAを同じレースの固定先に原子的に公開する。同じIDは再確認でき、別IDは拒否する。保存先と時計の管理は運用側の責務。ファイルシステムへ直接書き込む権限者による改変まで保証する仕組みではない。第2-Bの接続案は [接続調査](connection_plan.md) に記載する。
 
 ## 発走後・報告
 
@@ -28,7 +31,7 @@ python -m unittest tools_issue81.test_validation
 
 `payouts.csv` は的中組合せの `trio` と、公式に確認した券別返還の `official_refund` を扱う。組合せは `1-2-3` 形式、払戻は100円券当たり。確定した公式返還にはメタデータの `official_refund_evidence` を付す。公式返還を取得できた場合はその情報を使い、取消・除外から算出した場合は `derived_refund` を付す。的中組合せ不足、結果未取得、レース取りやめの根拠不足を未精算として表示する。保存失敗はCLIのJSONと終了コード1で返す。
 
-`INDEX.json` は `day,race_id,snapshot_id` および任意の `revision_id` を持つオブジェクトの配列。1レースにつき1組の保存版を明示する。報告には BUY/SKIP/HOLD、未精算の理由、日次・累積利益、実質・総額回収率、最大DD、精算済み購入30・100・300件の評価点を出力する。
+`INDEX.json` は `day,race_id` および任意の結果 `revision_id` を持つオブジェクトの配列。予想版IDの指定は拒否する。固定済みレースは一覧から省略しても未取得として集計する。完走等の結果は、予想時の全馬に対する馬番集合が一致する場合に精算する。報告には BUY/SKIP/HOLD、未精算の理由、日次・累積利益、実質・総額回収率、最大DD、純損失の最大連敗、的中払戻1件・上位3件除外、T00との差、未精算による暫定表示、精算済み購入30・100・300件の評価点を出力する。
 
 ## 8日分の過去受入
 

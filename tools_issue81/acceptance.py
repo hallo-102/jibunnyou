@@ -151,7 +151,8 @@ def run(folder, adapter, published):
             for model, (scored, _) in outputs.items():
                 race_scores = scored.loc[scored["rid_str"].eq(rid)].sort_values("rank")
                 population = [dict(horse_no=int(horse), selection_rank=int(rank),
-                                   pre_popularity=pipeline._to_int(index.loc[horse, "人気"]))
+                                   pre_popularity=pipeline._to_int(index.loc[horse, "人気"]),
+                                   pre_win_odds=index.loc[horse, "単勝オッズ"])
                               for horse, rank in zip(race_scores["馬番"], race_scores["rank"])]
                 label = grade_for(pipeline, race_scores, index)
                 picks = tuple(sorted(h["horse_no"] for h in population[:5]))

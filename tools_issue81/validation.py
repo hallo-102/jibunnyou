@@ -7,7 +7,8 @@ import os
 import re
 import tempfile
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from bisect import bisect_left
 from itertools import combinations
 from pathlib import Path
@@ -63,7 +64,7 @@ def json_bytes(data):
     return (json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
 
 
-def preserve(folder, files):
+def preserve(folder, files, deadline=None):
     """Publish a complete immutable bundle on the local filesystem."""
     hashes = {name: digest(data) for name, data in files.items()}
     files = {**files, "manifest.json": json_bytes(hashes)}
@@ -76,6 +77,8 @@ def preserve(folder, files):
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
+        if deadline is not None and datetime.now(timezone.utc) >= datetime.fromisoformat(deadline):
+            raise ValueError("publication deadline reached")
         try:
             staged.rename(folder)
         except OSError:
@@ -86,6 +89,19 @@ def preserve(folder, files):
             ):
                 raise ValueError(f"conflicting immutable bundle: {folder}")
     return hashes
+
+
+def consistent_odds(horses):
+    try:
+        odds = [(h["pre_popularity"], Decimal(str(h.get("pre_win_odds")))) for h in horses]
+        if any(not price.is_finite() or price < 1 for _, price in odds):
+            return False
+    except InvalidOperation:
+        return False
+    top = [price for rank, price in odds if rank <= 5]
+    tail = [price for rank, price in odds if rank > 5]
+    return (len(top) == 5 and (not tail or max(top) < min(tail))
+            and all(left <= right for rank, left in odds for other, right in odds if rank < other))
 
 
 def decision(strategy, horses, grade, eligible=True, observed=True):
@@ -108,7 +124,7 @@ def decision(strategy, horses, grade, eligible=True, observed=True):
         status, reason = "SKIP", "not_s_rank"
     elif strategy != "T02" and (
         not observed or missing or (mode == "F01" and ties)
-        or (mode == "F03" and any(rank <= 5 for rank in ties))
+        or (mode == "F03" and (any(rank <= 5 for rank in ties) or not consistent_odds(ordered)))
     ):
         status, reason = "HOLD", "popularity_unavailable_or_ambiguous"
     elif strategy != "T02" and mismatch > 1:
@@ -167,9 +183,15 @@ def settle(tickets, finishes, payouts, *, race_state="completed", full_refund_co
 
 def summarize(rows):
     gross = refund = hit = balance = peak = drawdown = settled = 0
-    for row in sorted(rows, key=lambda r: (r["day"], r["start"], r["race_id"])):
+    losing = longest = 0
+    ordered = sorted(rows, key=lambda r: (r["day"], r["start"], r["race_id"]))
+    for row in ordered:
         if row["state"] != "settled":
+            losing = 0
             continue
+        if row["gross"] > row["refund"]:
+            losing = losing + 1 if row["profit"] < 0 else 0
+            longest = max(longest, losing)
         gross += row["gross"]
         refund += row["refund"]
         hit += row["hit"]
@@ -177,7 +199,18 @@ def summarize(rows):
         peak = max(peak, balance)
         drawdown = max(drawdown, peak - balance)
         settled += 1
+    ranked = sorted((row for row in ordered if row["state"] == "settled" and row["hit"] > 0),
+                    key=lambda row: -row["hit"])
+    sensitivity = {}
+    for end in (1, 3):
+        removed = ranked[:end]
+        stake = gross - refund - sum(row["gross"] - row["refund"] for row in removed)
+        amount = hit - sum(row["hit"] for row in removed)
+        sensitivity[f"exclude_top_{end}"] = dict(
+            removed=[dict(day=row["day"], race_id=row["race_id"]) for row in removed],
+            net_stake=stake, hit=amount, profit=amount - stake, net_roi=amount / stake if stake else None)
     return dict(purchases=len(rows), settled=settled, unsettled=len(rows) - settled,
+                provisional=settled != len(rows), max_losing_streak=longest, **sensitivity,
                 gross=gross, refund=refund, hit=hit, profit=balance, max_drawdown=drawdown,
                 net_stake=gross - refund,
                 net_roi=hit / (gross - refund) if gross > refund else None,
