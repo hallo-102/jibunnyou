@@ -183,10 +183,11 @@ def settle(tickets, finishes, payouts, *, race_state="completed", full_refund_co
 
 def summarize(rows):
     gross = refund = hit = balance = peak = drawdown = settled = 0
-    losing = longest = 0
+    losing = longest = unsettled_gross = 0
     ordered = sorted(rows, key=lambda r: (r["day"], r["start"], r["race_id"]))
     for row in ordered:
         if row["state"] != "settled":
+            unsettled_gross += row["gross"]
             losing = 0
             continue
         if row["gross"] > row["refund"]:
@@ -211,7 +212,8 @@ def summarize(rows):
             net_stake=stake, hit=amount, profit=amount - stake, net_roi=amount / stake if stake else None)
     return dict(purchases=len(rows), settled=settled, unsettled=len(rows) - settled,
                 provisional=settled != len(rows), max_losing_streak=longest, **sensitivity,
-                gross=gross, refund=refund, hit=hit, profit=balance, max_drawdown=drawdown,
+                gross=gross, settled_gross=gross, unsettled_gross=unsettled_gross,
+                total_gross=gross + unsettled_gross, refund=refund, hit=hit, profit=balance, max_drawdown=drawdown,
                 net_stake=gross - refund,
                 net_roi=hit / (gross - refund) if gross > refund else None,
                 gross_roi=(hit + refund) / gross if gross else None,

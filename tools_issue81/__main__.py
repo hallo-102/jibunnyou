@@ -5,6 +5,7 @@ import math
 import re
 from collections import defaultdict
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
@@ -67,7 +68,6 @@ def save_pre(root, source):
     if meta["versions"] != VERSIONS:
         raise ValueError("unapproved decision or rank version")
     inputs = defaultdict(list)
-    shared = defaultdict(dict)
     keys = set()
     fixed_at = meta["fixed_at"]
     start = meta["scheduled_start_at"]
@@ -82,8 +82,6 @@ def save_pre(root, source):
         keys.add(key)
         verify_pre_times(meta["generated_at"], row["odds_observed_at"] or meta["generated_at"],
                          meta["decision_at"], fixed_at, start)
-        common = (row["pre_popularity"], row["pre_win_odds"], row["odds_observed_at"])
-        shared[row["model_id"]][horse] = common
         inputs[row["model_id"]].append(dict(horse_no=horse, pre_win_odds=row["pre_win_odds"],
             selection_rank=int(row["selection_rank"]),
             pre_popularity=int(row["pre_popularity"]) if row["pre_popularity"] else None))
@@ -95,8 +93,7 @@ def save_pre(root, source):
     if set(feature_keys) != keys or len(feature_keys) != len(keys) or set(inputs) != set(models):
         raise ValueError("feature and prediction keys must match")
     validate_features(features)
-    if shared["V00"] != shared["V01"]:
-        raise ValueError("V00 and V01 horse/popularity/odds/time inputs differ")
+    meta["common_input_sha256"] = common_input_sha256(meta, prediction_rows, features)
     grades = meta["grades"]
     validate_ranks(prediction_rows, features, grades)
     schedule = folder.parent.parent / "evaluation" / "schedule"
@@ -126,6 +123,59 @@ def save_pre(root, source):
     return preserve(folder, {"original.xlsx": raw, "predictions.csv": csv_bytes(prediction_rows),
                              "features.csv": csv_bytes(features), "decisions.csv": csv_bytes(records),
                              "meta.json": json_bytes(meta)}, deadline=None if folder.exists() else start)
+
+
+def normalized_number(value):
+    """Canonical decimal value without rounding or dependence on display precision."""
+    try:
+        number = Decimal(value)
+    except InvalidOperation as error:
+        raise ValueError(f"invalid common input number: {value!r}") from error
+    if not number.is_finite():
+        raise ValueError("nonfinite common input")
+    if not number:
+        return "0"
+    sign, digits, exponent = number.as_tuple()
+    digits = "".join(map(str, digits))
+    stripped = digits.rstrip("0")
+    return f"{'-' if sign else ''}{stripped}e{exponent + len(digits) - len(stripped)}"
+
+
+def common_input_sha256(meta, predictions, features):
+    scoring = {(row["model_id"], int(row["horse_no"])): row for row in features}
+    by_model = defaultdict(dict)
+    for row in predictions:
+        model, horse = row["model_id"], int(row["horse_no"])
+        before = scoring[model, horse]
+        imputation = json.loads(before["imputation_status"])
+        if any(state != "imputed" for state in imputation.values()) or any(
+            before[name] == "" for name in FEATURE_COLUMNS
+        ):
+            raise ValueError(f"incomplete scoring input: {model}/{horse}")
+        observed = datetime.fromisoformat(row["odds_observed_at"])
+        if observed.utcoffset() is None:
+            raise ValueError("common input observation requires timezone")
+        odds = Decimal(normalized_number(row["pre_win_odds"]))
+        if odds < 1 or not 1 <= int(row["pre_popularity"]) <= len(predictions) // 2:
+            raise ValueError(f"invalid common popularity or odds: {model}/{horse}")
+        by_model[model][horse] = {
+            "features": {name: normalized_number(before[name]) for name in FEATURE_COLUMNS},
+            "missing_features": sorted(json.loads(before["missing_features"])),
+            "imputation_status": imputation,
+            "dl_score": normalized_number(before["dl_score"]),
+            "dl_bonus": normalized_number(before["dl_bonus"]),
+            "target_rating_percentile": normalized_number(row["target_rating_percentile"]),
+            "target_recent3_time_idx": normalized_number(row["target_recent3_time_idx"]),
+            "pre_popularity": int(row["pre_popularity"]),
+            "pre_win_odds": str(odds),
+            "odds_observed_at": observed.astimezone(timezone.utc).isoformat(),
+        }
+    if by_model["V00"] != by_model["V01"]:
+        differing = sorted(horse for horse in by_model["V00"].keys() | by_model["V01"].keys()
+                           if by_model["V00"].get(horse) != by_model["V01"].get(horse))
+        raise ValueError(f"V00 and V01 common scoring inputs differ: horses {differing}")
+    return digest(json_bytes(dict(version=1, day=meta["day"], race_id=meta["race_id"],
+                                  horses=by_model["V00"])))
 
 
 def validate_features(features):
@@ -212,7 +262,12 @@ def freeze_pre(root, item):
         fixed = verify_bundle(latch)
         if fixed["snapshot_id"] != item["snapshot_id"]:
             raise ValueError("evaluation snapshot already fixed")
+        if not fixed.get("common_input_sha256") or fixed["common_input_sha256"] != meta.get("common_input_sha256"):
+            raise ValueError("evaluation snapshot lacks sealed common input evidence")
         return fixed
+    common_sha = common_input_sha256(meta, read_csv(pre / "predictions.csv"), read_csv(pre / "features.csv"))
+    if meta.get("common_input_sha256") != common_sha:
+        raise ValueError("cannot fix a snapshot without verified common input SHA256")
     now = datetime.now(timezone.utc)
     start = verify_bundle(latch.parent / "schedule")["scheduled_start_at"]
     if start != meta["scheduled_start_at"] or (pre.parent.parent / "post_race").exists():
@@ -222,7 +277,7 @@ def freeze_pre(root, item):
     if any(row["reason"] == "actual_model_mismatch" for row in read_csv(pre / "decisions.csv")):
         raise ValueError("cannot fix a snapshot with mismatched model evidence")
     fixed = dict(day=item["day"], race_id=item["race_id"], snapshot_id=item["snapshot_id"],
-                 selected_at=now.isoformat(), snapshot_manifest_sha256=digest((pre / "manifest.json").read_bytes()))
+                 selected_at=now.isoformat(), common_input_sha256=common_sha, snapshot_manifest_sha256=digest((pre / "manifest.json").read_bytes()))
     preserve(latch, {"meta.json": json_bytes(fixed)}, deadline=start)
     return fixed
 
@@ -263,10 +318,10 @@ def unique_map(items):
 
 def evaluate(root, index):
     supplied = {(item["day"], item["race_id"]) for item in index}
-    for latch in root.glob("*/*/evaluation/selected"):
-        day, race_id = latch.parts[-4:-2]
-        if (day, race_id) not in supplied:
-            index = [*index, {"day": day, "race_id": race_id}]
+    known = {(p.parts[-4], p.parts[-3]) for p in root.glob("*/*/evaluation/*")
+             if p.name in {"schedule", "selected"}}
+    index = [*index, *(dict(day=day, race_id=rid) for day, rid in sorted(known - supplied))]
+    coverage = {}
     settlements, groups, statuses = [], defaultdict(list), []
     seen = set()
     for item in index:
@@ -279,16 +334,26 @@ def evaluate(root, index):
         race_root = bundle(root, "pre_race", dict(item, id="_")).parent.parent
         latch = race_root / "evaluation" / "selected"
         if not latch.is_dir():
+            reason = "pre_save_failed" if item.get("pre_save_failed") else "evaluation_snapshot_not_fixed"
+            coverage[race] = reason
             statuses.append(dict(day=race[0], race_id=race[1], decision="HOLD",
-                                 reason="evaluation_snapshot_not_fixed", result_state="unacquired"))
+                                 reason=reason, result_state="unacquired"))
             continue
-        fixed = verify_bundle(latch)
-        pre = bundle(root, "pre_race", dict(item, id=fixed["snapshot_id"]))
-        if not pre.is_dir():
+        try:
+            fixed = verify_bundle(latch)
+            pre = bundle(root, "pre_race", dict(item, id=fixed["snapshot_id"]))
+            meta = verify_bundle(pre)
+        except FileNotFoundError:
+            coverage[race] = "snapshot_missing_or_save_failed"
             statuses.append(dict(day=race[0], race_id=race[1], decision="HOLD",
                                  reason="snapshot_missing_or_save_failed", result_state="unacquired"))
             continue
-        meta = verify_bundle(pre)
+        if not fixed.get("common_input_sha256") or fixed["common_input_sha256"] != meta.get("common_input_sha256"):
+            coverage[race] = "common_input_evidence_missing"
+            statuses.append(dict(day=race[0], race_id=race[1], decision="HOLD",
+                                 reason=coverage[race], result_state="unacquired"))
+            continue
+        coverage[race] = "fixed"
         if (digest((pre / "manifest.json").read_bytes()) != fixed["snapshot_manifest_sha256"]
                 or datetime.fromisoformat(fixed["selected_at"]) >= datetime.fromisoformat(meta["scheduled_start_at"])):
             raise ValueError(f"invalid evaluation snapshot seal: {race}")
@@ -301,13 +366,19 @@ def evaluate(root, index):
         late = False
         if post_id:
             post = bundle(root, "post_race", dict(item, id=post_id))
-            if not post.is_dir():
+            try:
+                evidence = verify_bundle(post)
+            except FileNotFoundError:
+                coverage[race] = "result_material_missing"
                 post_id = None
+        if not post_id:
+            coverage[race] = "result_material_missing"
         if post_id:
-            evidence = verify_bundle(post)
             if datetime.fromisoformat(evidence["acquired_at"]) <= datetime.fromisoformat(meta["scheduled_start_at"]):
                 raise ValueError(f"result acquisition precedes start: {race}")
             race_state = evidence["race_state"]
+            if race_state in {"held", "unacquired"}:
+                coverage[race] = "result_material_missing"
             late = bool(evidence.get("actual_start_at")) and (
                 datetime.fromisoformat(fixed["selected_at"]) >= datetime.fromisoformat(evidence["actual_start_at"])
             )
@@ -340,19 +411,36 @@ def evaluate(root, index):
                               unexpected_horses=sorted(marks.keys() - pre_horses))
             if late:
                 result = dict(state="unsettled", reason="snapshot_not_before_actual_start", gross=len(tickets) * 100)
+            if result["state"] != "settled" and race_state == "completed":
+                coverage[race] = "result_material_missing"
             row = dict(base, **result)
             settlements.append(row)
             groups[strategy].append(row)
-    def summaries(day=None):
+    def report_scope(day=None):
+        race_status = {key: state for key, state in coverage.items() if day is None or key[0] == day}
+        gaps = [dict(day=key[0], race_id=key[1], reason=state)
+                for key, state in sorted(race_status.items()) if state != "fixed"]
+        pre_gaps = sum(gap["reason"] != "result_material_missing" for gap in gaps)
         results = {strategy: summarize([r for r in groups[strategy] if day is None or r["day"] == day])
                    for strategy in STRATEGIES}
+        unsettled_races = {(r["day"], r["race_id"]) for r in settlements
+                           if r["state"] != "settled" and (day is None or r["day"] == day)}
+        for result in results.values():
+            result["provisional"] |= bool(gaps)
         for result in results.values():
             result["profit_vs_t00"] = result["profit"] - results["T00"]["profit"]
             result["profit_vs_t00_provisional"] = result["provisional"] or results["T00"]["provisional"]
-        return results
+        return results, dict(expected_races=len(race_status), fixed_races=len(race_status) - pre_gaps,
+                             unsettled_purchase_races=len(unsettled_races), gaps=gaps,
+                             provisional=bool(gaps or unsettled_races))
+
+    cumulative, overall_coverage = report_scope()
+    daily = {day: report_scope(day) for day in sorted({day for day, _ in seen})}
     return {"settlements": settlements, "collection_status": statuses,
-            "cumulative": summaries(), "provisional": any(r["state"] != "settled" for r in settlements),
-            "daily": {day: summaries(day) for day in sorted({day for day, _ in seen})}}
+            "cumulative": cumulative, "coverage": overall_coverage,
+            "provisional": overall_coverage["provisional"],
+            "daily": {day: scope[0] for day, scope in daily.items()},
+            "daily_coverage": {day: scope[1] for day, scope in daily.items()}}
 
 
 def main():

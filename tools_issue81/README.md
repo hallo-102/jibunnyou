@@ -25,6 +25,8 @@ python -m unittest tools_issue81.test_validation
 
 `SELECTION.json` は `day,race_id,snapshot_id`。 `freeze-pre` は信頼するシステム時計で発走前に一度だけ、選択ID・選択時刻・候補manifestのSHAを同じレースの固定先に原子的に公開する。同じIDは再確認でき、別IDは拒否する。保存先と時計の管理は運用側の責務。ファイルシステムへ直接書き込む権限者による改変まで保証する仕組みではない。第2-Bの接続案は [接続調査](connection_plan.md) に記載する。
 
+V00/V01の共通入力として、同じ開催日・レース・馬番の正式101特徴量の採点前値、欠損名・補完状態、`dl_score`・`dl_bonus`、TARGETのS判定原指標2項目、人気・オッズ・観測時刻を照合する。数値は精度を落とさず、時刻はUTCに正規化し、馬番・特徴名の順序に依存しない `common_input_sha256` をメタデータと評価版の固定記録に保存する。明示補完済みの値は扱える。未補完・不明・必須原指標欠落は固定できない。重みに依存するスコア・順位・仮想購入判定は比較ハッシュに含めない。以前の固定版に共通入力の証跡が欠けていれば保留とする。
+
 ## 発走後・報告
 
 `POST_INPUT` は `meta.json`（`day,race_id,id,race_state,source,acquired_at`）、`results.csv`（`horse_no,finish`）、`payouts.csv`（`kind,combo,amount`）を含む。公開単位は `post_race/結果リビジョンID/`。`race_state` は `completed`、`cancelled`、`not_held`、`unacquired`、`held` のいずれか。中止・不開催で全額返還を精算するには対象レースの `full_refund_confirmed` と `official_refund_evidence` が必要。結果未取得のレースは結果版IDを指定せず報告できる。
@@ -44,3 +46,6 @@ python -m tools_issue81.acceptance DATA REPRO issue77_purchases.csv
 `DATA` に受領した6ファイルと `SHA256SUMS.txt`、通常版8日分を `YYYYMMDD.xlsx` として配置する。3着以内に同着がある日は原本の結果版を `YYYYMMDD_result.xlsx` として配置する。11月22日の対象だけを読み取り、的中組合せを照合する。SHA256検証済みの `manifest.json` を保持し、ワークブックは manifest のMD5で照合する。元資料と報告は作業領域に保存する。
 
 `issue77_purchases.csv` は Issue #77 の購入表を `day,race_id,strategy`（`P02` または `V00`）に転記した比較用資料。CLIはパイロットの108件を通常版の予想・クラスから復元した開催日とレースIDで照合し、P02原票、Issue #77掲載購入表との双方向差分を出す。PR #68・#71とIssue #74・#75由来の採点、特徴量再計算、買い目照合を固定コミットから再利用する。旧パイロットコードはP02の条件の出典に用いる。同コードの着順非数値を一律に返還する処理は採用しない。このコマンドの集計は過去検証専用で、発走前・発走後の保存領域や前向き検証の評価点には加算しない。
+
+
+報告の `settled_gross`、`unsettled_gross`、`total_gross` は順に精算済み・未精算・既知の仮想購入総額。既存の `gross` は精算済み総額を表す。利益・回収率は精算済み分で算出し、カバー範囲の欠落や未精算があれば `provisional` を表示する。`coverage` と `daily_coverage` は対象件数、固定件数、未精算購入のあるレース数、欠落理由を示す。対象一覧には固定・保存に失敗した予定レースも含め、判明した発走前保存失敗には `pre_save_failed: true` を指定する。まだ購入判定がないレースの金額は不明のため、既知の購入総額に含めない。

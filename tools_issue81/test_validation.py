@@ -134,6 +134,12 @@ class SnapshotTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "intermediate"):
                 save_pre(store, pre)
             (pre / "features.csv").write_bytes(csv_bytes(feature_rows))
+            (pre / "features.csv").write_bytes(csv_bytes([
+                *feature_rows[:-1], dict(feature_rows[-1], **{features[0]: "1"})]))
+            with self.assertRaisesRegex(ValueError, "common scoring inputs differ"):
+                save_pre(store, pre)
+            self.assertFalse((store / common["day"] / "R1" / "pre_race" / "s1").exists())
+            (pre / "features.csv").write_bytes(csv_bytes(feature_rows))
             first = save_pre(store, pre)
             self.assertEqual(first, save_pre(store, pre))
             index = dict(common)
@@ -150,7 +156,16 @@ class SnapshotTests(unittest.TestCase):
             selection = dict(common, snapshot_id="s1")
             self.assertEqual(freeze_pre(store, selection), freeze_pre(store, selection))
             self.assertEqual(evaluate(store, [])["cumulative"]["T00"]["unsettled"], 1)
-            self.assertTrue(evaluate(store, [index])["provisional"])
+            pending_report = evaluate(store, [index])
+            self.assertTrue(pending_report["provisional"])
+            self.assertEqual(pending_report["cumulative"]["T00"]["unsettled_gross"], 1000)
+            self.assertEqual(freeze_pre(store, selection)["common_input_sha256"],
+                             json.loads((store / common["day"] / "R1" / "pre_race" / "s1" /
+                                         "meta.json").read_text())["common_input_sha256"])
+            failed = dict(day=common["day"], race_id="R2", pre_save_failed=True)
+            gap = evaluate(store, [failed])
+            self.assertEqual((gap["coverage"]["expected_races"], gap["coverage"]["fixed_races"]), (2, 1))
+            self.assertIn("pre_save_failed", {row["reason"] for row in gap["coverage"]["gaps"]})
             wrong = dict(models["V00"], scoring_code_commit="b" * 40)
             (pre / "meta.json").write_text(json.dumps(dict(metadata, id="s2", models=dict(models, V00=wrong))))
             save_pre(store, pre)
@@ -227,3 +242,32 @@ class StageTwoTests(unittest.TestCase):
         self.assertEqual(report["max_losing_streak"], 2)
         self.assertEqual(report["exclude_top_1"]["profit"], -200)
         self.assertEqual(report["exclude_top_3"]["profit"], -300)
+
+
+    def test_common_scoring_inputs_normalize_and_reject_one_sided_feature_change(self):
+        from tools_issue81.__main__ import common_input_sha256
+        from tools_issue81.policy import FEATURE_COLUMNS
+
+        race = dict(day="20261122", race_id="R")
+        predictions = [dict(model_id=model, horse_no="1", pre_popularity="1", pre_win_odds="2.00",
+                            odds_observed_at="2026-11-22T10:00:00+09:00", target_rating_percentile="80",
+                            target_recent3_time_idx="90", score=score)
+                       for model, score in (("V00", "64"), ("V01", "70"))]
+        features = [dict(model_id=model, horse_no="1", dl_score="0.5", dl_bonus="0",
+                         missing_features="[]", imputation_status="{}", **dict.fromkeys(FEATURE_COLUMNS, value))
+                    for model, value in (("V00", "1.0"), ("V01", "1e0"))]
+        first = common_input_sha256(race, predictions, features)
+        self.assertEqual(len(first), 64)
+        self.assertEqual(first, common_input_sha256(race, predictions[::-1], features[::-1]))
+        features[1][FEATURE_COLUMNS[0]] = "2"
+        with self.assertRaisesRegex(ValueError, "common scoring inputs differ"):
+            common_input_sha256(race, predictions, features)
+
+    def test_unsettled_amount_is_included_only_in_total_virtual_purchases(self):
+        base = dict(day="20261122", start="12:00")
+        report = summarize([dict(base, race_id="A", state="settled", gross=1000, refund=0, hit=500, profit=-500),
+                            dict(base, race_id="B", state="unsettled", gross=1000)])
+        self.assertEqual((report["settled_gross"], report["unsettled_gross"], report["total_gross"]),
+                         (1000, 1000, 2000))
+        self.assertEqual(report["profit"], -500)
+        self.assertTrue(report["provisional"])
