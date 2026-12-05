@@ -51,3 +51,13 @@ python -m tools_issue81.acceptance DATA REPRO issue77_purchases.csv
 
 
 報告の `settled_gross`、`unsettled_gross`、`total_gross` は順に精算済み・未精算・既知の仮想購入総額。既存の `gross` は精算済み総額を表す。利益・回収率は精算済み分で算出し、カバー範囲の欠落や未精算があれば `provisional` を表示する。`coverage` と `daily_coverage` は対象件数、固定件数、未精算購入のあるレース数、欠落理由を示す。対象一覧には固定・保存に失敗した予定レースも含め、判明した発走前保存失敗には `pre_save_failed: true` を指定する。まだ購入判定がないレースの金額は不明のため、既知の購入総額に含めない。
+
+### 保存済み元入力からの隔離再計算
+
+`python -m tools_issue81.independent MANIFEST ADAPTER OUTPUT --input INPUT --prediction PREDICTION --odds ODDS --levels LEVELS --base-time BASE_TIME`
+
+`MANIFEST` は発走前に既存経路で保存されたアーカイブのマニフェスト、`ADAPTER` は固定の Issue #75 再現アダプター、`OUTPUT` は存在しない隔離ディレクトリ。5入力の資料SHAを照合する。12月5日の再計算では Python 3.12 と pandas 2.2.3 を使用した。固定アダプターのマスター読込は実測上 pandas 3 では失敗する。
+
+正式101特徴量を元入力から生成し、保存済み予想から共通DL・人気・オッズを馬単位で照合・接続する。採点入口で両モデルが受け取った共通入力を比較し、生値、欠損、重み付き和でのゼロ扱い、共通DL、採点コードと重みの証跡を保存する。旧score/rankはアダプターが要求する列で、V00/V01の再採点には使わない。取得時刻のないオッズは時刻不明として判定に渡す。
+
+隔離出力は `isolated_replay` として保存する。発走前固定、正式評価INDEXへの登録、精算や配信を呼び出さない。正式経路には別途、時刻付きの実入力、予定集合、承認済み採点実行世代をそろえ、発走前に既存保存ゲートを通す必要がある。
