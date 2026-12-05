@@ -11,9 +11,10 @@ from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 from pathlib import Path
 
+from .official_refunds import official_tickets, refund_evidence
 from .policy import FEATURE_COLUMNS, RUNTIME_SOURCES, SCORING_COMMIT, VERSIONS
 from .validation import (
-    FEATURE_COMMIT, MODELS, STRATEGIES, combo, csv_bytes, decision, digest, json_bytes, payout, preserve,
+    FEATURE_COMMIT, MODELS, NON_RUNNER, STRATEGIES, combo, csv_bytes, decision, digest, json_bytes, payout, preserve,
     read_csv, settle, summarize, verify_pre_times,
 )
 
@@ -289,8 +290,9 @@ def save_post(root, source):
         raise ValueError("unknown race state")
     if not meta["source"]:
         raise ValueError("result source is required")
-    if meta.get("full_refund_confirmed") and not meta.get("official_refund_evidence"):
-        raise ValueError("official full refund evidence is required")
+    if meta.get("official_refund") is None:
+        meta.pop("full_refund_confirmed", None)
+    meta["official_refund"] = refund_evidence(meta)
     acquired_at = datetime.fromisoformat(meta["acquired_at"])
     if acquired_at.utcoffset() is None:
         raise ValueError("explicit timezone required")
@@ -361,8 +363,8 @@ def evaluate(root, index):
         post_id = item.get("revision_id")
         race_state = "unacquired"
         full_refund = False
-        refund = None
-        marks, awards = {}, {}
+        refund_record = refund_evidence({})
+        marks, awards, reported_refunds = {}, {}, {}
         late = False
         if post_id:
             post = bundle(root, "post_race", dict(item, id=post_id))
@@ -382,38 +384,45 @@ def evaluate(root, index):
             late = bool(evidence.get("actual_start_at")) and (
                 datetime.fromisoformat(fixed["selected_at"]) >= datetime.fromisoformat(evidence["actual_start_at"])
             )
-            full_refund = evidence.get("full_refund_confirmed", False)
+            full_refund = evidence.get("full_refund_confirmed") is True
             marks = unique_map((int(r["horse_no"]), r["finish"]) for r in read_csv(post / "results.csv"))
             payouts = read_csv(post / "payouts.csv")
             if any(r["kind"] not in {"trio", "official_refund"} for r in payouts):
                 raise ValueError(f"invalid payout kind: {race}")
             awards = unique_map((combo(r["combo"]), payout(r["amount"])) for r in payouts if r["kind"] == "trio")
-            official = unique_map((combo(r["combo"]), payout(r["amount"]))
-                                  for r in payouts if r["kind"] == "official_refund")
-            if official or evidence.get("official_refunds_complete"):
-                if not evidence.get("official_refund_evidence") or any(v != 100 for v in official.values()):
-                    raise ValueError(f"invalid official refund evidence: {race}")
-                refund = official
+            reported_refunds = unique_map((combo(r["combo"]), payout(r["amount"]))
+                                          for r in payouts if r["kind"] == "official_refund")
+            refund_record = refund_evidence(evidence)
+        refund, hold = official_tickets(refund_record, race_state, marks, pre_horses, reported_refunds, awards,
+                                        full_refund)
+        if hold:
+            coverage[race] = "result_material_missing"
         for decision_row in read_csv(pre / "decisions.csv"):
             strategy = decision_row["strategy_id"]
             base = dict(day=race[0], race_id=race[1], strategy=strategy,
                         start=meta["scheduled_start_at"])
             statuses.append(dict(base, decision=decision_row["decision"],
-                                 reason=decision_row["reason"], result_state=race_state))
+                                 reason=decision_row["reason"], result_state=race_state,
+                                 official_refund_status=refund_record["status"]))
             if decision_row["decision"] != "BUY":
                 continue
             tickets = [combo(item) for item in decision_row["ticket_combinations"].split(";")]
-            result = settle(tickets, marks, awards, race_state=race_state,
-                            full_refund_confirmed=full_refund, official_refunds=refund)
+            result = (dict(state="unsettled", reason=hold, gross=len(tickets) * 100) if hold else
+                      settle(tickets, marks, awards, race_state=race_state,
+                             full_refund_confirmed=full_refund, official_refunds=refund))
             if race_state == "completed" and marks.keys() != pre_horses:
                 result = dict(state="unsettled", reason="result_horse_set_mismatch",
                               gross=len(tickets) * 100, missing_horses=sorted(pre_horses - marks.keys()),
                               unexpected_horses=sorted(marks.keys() - pre_horses))
             if late:
                 result = dict(state="unsettled", reason="snapshot_not_before_actual_start", gross=len(tickets) * 100)
-            if result["state"] != "settled" and race_state == "completed":
+            if result["state"] != "settled":
                 coverage[race] = "result_material_missing"
-            row = dict(base, **result)
+            non_runners = {h for h, m in marks.items() if m in NON_RUNNER}
+            derived = (sum(bool(non_runners.intersection(ticket)) for ticket in tickets) * 100
+                       if race_state == "completed" and marks.keys() == pre_horses else None)
+            row = dict(base, official_refund_status=refund_record["status"],
+                       derived_refund_yen=derived, **result)
             settlements.append(row)
             groups[strategy].append(row)
     def report_scope(day=None):

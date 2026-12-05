@@ -179,7 +179,10 @@ class SnapshotTests(unittest.TestCase):
 
             (post / "meta.json").write_text(json.dumps(dict(
                 common, id="r1", race_state="completed", source="fixture",
-                acquired_at=(start + timedelta(minutes=5)).isoformat())))
+                acquired_at=(start + timedelta(minutes=5)).isoformat(),
+                official_refund=dict(status="CONFIRMED_REFUND", horse_numbers=[5], source="fixture",
+                                     source_sha256="a" * 64,
+                                     acquired_at=(start + timedelta(minutes=5)).isoformat()))))
             (post / "results.csv").write_bytes(csv_bytes([
                 dict(horse_no=h, finish=str(h) if h < 5 else "取消") for h in range(1, 6)]))
             (post / "payouts.csv").write_bytes(csv_bytes([dict(kind="trio", combo="1-2-3", amount=500)]))
@@ -189,6 +192,27 @@ class SnapshotTests(unittest.TestCase):
             self.assertFalse(report["provisional"])
             self.assertEqual(report["cumulative"]["T03"]["profit_vs_t00"], 0)
             self.assertEqual(report["cumulative"]["T03"]["exclude_top_1"]["profit"], 0)
+            refund_rows = report["settlements"]
+            self.assertEqual(refund_rows[0]["refund"], 600)
+            self.assertEqual(refund_rows[0]["derived_refund_yen"], 600)
+            source_meta = post / "meta.json"
+            original = json.loads(source_meta.read_text())
+            for revision, record, reason in (
+                ("unknown", None, "official_refund_unknown"),
+                ("contradiction", dict(original["official_refund"], status="CONFIRMED_NO_REFUND",
+                                       horse_numbers=[]), "conflicting_official_refund"),
+            ):
+                source_meta.write_text(json.dumps(dict(original, id=revision, official_refund=record)))
+                save_post(store, post)
+                held = evaluate(store, [dict(index, revision_id=revision)])
+                self.assertTrue(held["provisional"])
+                self.assertTrue(held["daily_coverage"][common["day"]]["provisional"])
+                self.assertEqual(held["settlements"][0]["reason"], reason)
+                self.assertNotIn("refund", held["settlements"][0])
+            self.assertEqual(evaluate(store, [index]), report)
+            source_meta.write_text(json.dumps(dict(original, official_refund=None)))
+            with self.assertRaises((FileExistsError, ValueError)):
+                save_post(store, post)
             incomplete = dict(common, id="r2", race_state="completed", source="fixture",
                               acquired_at=(start + timedelta(minutes=5)).isoformat())
             (post / "meta.json").write_text(json.dumps(incomplete))
@@ -206,6 +230,32 @@ class SnapshotTests(unittest.TestCase):
 
 
 class StageTwoTests(unittest.TestCase):
+    def test_official_refund_map_and_historical_fallback(self):
+        from itertools import combinations
+
+        from tools_issue81.official_refunds import official_tickets
+        from tools_issue81.validation import settle
+
+        tickets = list(combinations(range(1, 6), 3))
+        awards = {(1, 2, 3): 500}
+        normal = {h: str(h) for h in range(1, 6)}
+        no_refund = dict(status="CONFIRMED_NO_REFUND", horse_numbers=[])
+        self.assertEqual(official_tickets(no_refund, "completed", normal, set(normal), {}, awards), ({}, None))
+        marks = normal.copy()
+        marks.update({4: "取消", 5: "除外"})
+        positive = dict(status="CONFIRMED_REFUND", horse_numbers=[4, 5])
+        refunds, reason = official_tickets(positive, "completed", marks, set(marks), {}, awards)
+        self.assertIsNone(reason)
+        self.assertEqual(len(refunds), 9)
+        official = settle(tickets, marks, awards, official_refunds=refunds)
+        legacy = settle(tickets, marks, awards)
+        self.assertEqual((official["refund"], legacy["refund"]), (900, 900))
+        self.assertEqual((official["refund_source"], legacy["refund_source"]), ("official", "derived_refund"))
+        full = dict(status="CONFIRMED_REFUND", horse_numbers=[])
+        refunds, reason = official_tickets(full, "cancelled", {}, set(normal), {}, {}, True)
+        self.assertIsNone(reason)
+        self.assertEqual(len(refunds), 10)
+
     def test_capture_model_measures_source_weight_file_and_effective_weights(self):
         import json
         from unittest.mock import patch

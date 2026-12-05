@@ -29,9 +29,11 @@ V00/V01の共通入力として、同じ開催日・レース・馬番の正式1
 
 ## 発走後・報告
 
-`POST_INPUT` は `meta.json`（`day,race_id,id,race_state,source,acquired_at`）、`results.csv`（`horse_no,finish`）、`payouts.csv`（`kind,combo,amount`）を含む。公開単位は `post_race/結果リビジョンID/`。`race_state` は `completed`、`cancelled`、`not_held`、`unacquired`、`held` のいずれか。中止・不開催で全額返還を精算するには対象レースの `full_refund_confirmed` と `official_refund_evidence` が必要。結果未取得のレースは結果版IDを指定せず報告できる。
+`POST_INPUT` は `meta.json`（`day,race_id,id,race_state,source,acquired_at`）、`results.csv`（`horse_no,finish`）、`payouts.csv`（`kind,combo,amount`）を含む。公開単位は `post_race/結果リビジョンID/`。`race_state` は `completed`、`cancelled`、`not_held`、`unacquired`、`held` のいずれか。中止・不開催で全額返還を精算するには公式返還記録と `full_refund_confirmed: true` が必要。結果未取得のレースは結果版IDを指定せず報告できる。
 
-`payouts.csv` は的中組合せの `trio` と、公式に確認した券別返還の `official_refund` を扱う。組合せは `1-2-3` 形式、払戻は100円券当たり。確定した公式返還にはメタデータの `official_refund_evidence` を付す。公式返還を取得できた場合はその情報を使い、取消・除外から算出した場合は `derived_refund` を付す。的中組合せ不足、結果未取得、レース取りやめの根拠不足を未精算として表示する。保存失敗はCLIのJSONと終了コード1で返す。
+`meta.json` の `official_refund` に `status`（`CONFIRMED_REFUND`、`CONFIRMED_NO_REFUND`、`UNKNOWN`）、公式返還対象の `horse_numbers`、出典 `source`、時差付き取得時刻 `acquired_at`、資料の `source_sha256` を記録する。開催日、レースID、結果版は親メタデータの `day`、`race_id`、`id`。確認済みの2状態では出典、取得時刻、SHA256が必須。選択された結果版に記録が無ければ `UNKNOWN` として日次・累積を暫定にする。訂正は新しい `id` で保存してINDEXの `revision_id` に明示する。
+
+`payouts.csv` は的中組合せの `trio` と、任意の券別公式返還確認行 `official_refund` を扱う。組合せは `1-2-3` 形式、払戻は100円券当たり。取消・除外からの導出額は `derived_refund_yen` に補助情報として記録する。不明・矛盾の公式返還、的中組合せ不足、結果未取得、レース取りやめの根拠不足は未精算にする。過去検証の導出返還は従来の精算関数を使う。保存失敗はCLIのJSONと終了コード1で返す。
 
 `INDEX.json` は `day,race_id` および任意の結果 `revision_id` を持つオブジェクトの配列。予想版IDの指定は拒否する。固定済みレースは一覧から省略しても未取得として集計する。完走等の結果は、予想時の全馬に対する馬番集合が一致する場合に精算する。報告には BUY/SKIP/HOLD、未精算の理由、日次・累積利益、実質・総額回収率、最大DD、純損失の最大連敗、的中払戻1件・上位3件除外、T00との差、未精算による暫定表示、精算済み購入30・100・300件の評価点を出力する。
 
