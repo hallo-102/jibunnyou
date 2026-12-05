@@ -1,0 +1,63 @@
+# Issue #81 検証用プログラム
+
+検証用のローカルCLI。予想実行側が供給した発走前資料を固定し、取得済み結果と仮想購入分を照合する。ファイルの保存・報告の入口は以下のとおり。
+
+```bash
+python -m tools_issue81 save-pre STORE PRE_INPUT
+python -m tools_issue81 freeze-pre STORE SELECTION.json
+python -m tools_issue81 save-post STORE POST_INPUT
+python -m tools_issue81 report STORE INDEX.json
+python -m unittest tools_issue81.test_validation
+```
+
+## 発走前
+
+`PRE_INPUT` は1レース分の実行出力を含む。時刻はタイムゾーン付きISO 8601。公開単位は `STORE/YYYYMMDD/レースID/pre_race/スナップショットID/`。初回保存は発走予定時刻より前に行い、既存の同一原本・同一証跡は同じIDで再送できる。異なる内容には別の候補IDを使用する。初回の予定時刻をレース単位で固定する。買い目の生成に着順や確定人気は使わない。
+
+- `original.xlsx` は発走前のExcel。SHA256をメタデータと照合する。
+- `meta.json` は `day` (YYYYMMDD)、`race_id`、`id`、`generated_at`、`decision_at`、`fixed_at`、`scheduled_start_at`、`original_excel_sha256`、`race_class`、`eligible`、`feature_columns`、`grades`、`models` を持つ。後者2項目は V00/V01 をキーにする。
+- 各モデルは `configured_model_name`、`actual_model_name`、`configured_weight_sha256`、`actual_weight_file_sha256`、`actual_effective_weight_sha256`、`runtime_config_sha256`、`runtime_source_sha256`（ファイル名→SHA256）、`feature_code_commit`、`scoring_code_commit` を持つ。値は実行側で `connection.capture_model` により取得できる。実使用採点コミット、実行ソースSHA256、重み実体と実効重みを固定世代と照合する。違反した保存版は評価対象にできない。
+- `predictions.csv` は `model_id,horse_no,predicted_rank,selection_rank,pre_popularity,pre_win_odds,odds_observed_at,score,display_rank_method,target_rating_percentile,target_recent3_time_idx` を含む。スコア、丸め前スコア、発走前オッズ等の追加列も保持する。選定順位は1始まりの一意順位。人気や観測時刻の空欄は判断材料の欠落として記録する。
+- `features.csv` は `model_id,horse_no`、101特徴量の各列と、`missing_features,imputation_status,total_raw,score_raw,extra_penalty,favorite_risk,rest_dist_risk,dl_score,dl_bonus,best_weight_total,five_block_rank,data_confidence,risk_score` を含む。正式な101項目名を照合する。 `missing_features` はJSON配列、 `imputation_status` は欠損特徴名をキーとするJSONオブジェクト（`imputed/unfilled/unknown`）。数値や欠損状態が不整合の場合は拒否する。
+- `decisions.csv` は T00〜T03 と F01〜F03 の判定・理由・買い目・仮想投資額を記録する。T03が優先候補、T00が基準。F01〜F03はT03の人気重複ルールの補助比較。
+
+`meta.json` の `versions` は `policy.VERSIONS` に固定する。馬番で突合し、人気・単勝オッズ・取得時刻がV00/V01で一致することを確認する。S判定と一意順位の根拠を保存前に再確認する。F03は5頭を識別でき、オッズが有効で人気順との逆転や5位境界同値がない場合に下位人気の重複を許容する。
+
+`SELECTION.json` は `day,race_id,snapshot_id`。 `freeze-pre` は信頼するシステム時計で発走前に一度だけ、選択ID・選択時刻・候補manifestのSHAを同じレースの固定先に原子的に公開する。同じIDは再確認でき、別IDは拒否する。保存先と時計の管理は運用側の責務。ファイルシステムへ直接書き込む権限者による改変まで保証する仕組みではない。第2-Bの接続案は [接続調査](connection_plan.md) に記載する。
+
+V00/V01の共通入力として、同じ開催日・レース・馬番の正式101特徴量の採点前値、欠損名・補完状態、`dl_score`・`dl_bonus`、TARGETのS判定原指標2項目、人気・オッズ・観測時刻を照合する。数値は精度を落とさず、時刻はUTCに正規化し、馬番・特徴名の順序に依存しない `common_input_sha256` をメタデータと評価版の固定記録に保存する。明示補完済みの値は扱える。未補完・不明・必須原指標欠落は固定できない。重みに依存するスコア・順位・仮想購入判定は比較ハッシュに含めない。以前の固定版に共通入力の証跡が欠けていれば保留とする。
+
+## 発走後・報告
+
+`POST_INPUT` は `meta.json`（`day,race_id,id,race_state,source,acquired_at`）、`results.csv`（`horse_no,finish`）、`payouts.csv`（`kind,combo,amount`）を含む。公開単位は `post_race/結果リビジョンID/`。`race_state` は `completed`、`cancelled`、`not_held`、`unacquired`、`held` のいずれか。中止・不開催で全額返還を精算するには公式返還記録と `full_refund_confirmed: true` が必要。結果未取得のレースは結果版IDを指定せず報告できる。
+
+`meta.json` の `official_refund` に `status`（`CONFIRMED_REFUND`、`CONFIRMED_NO_REFUND`、`UNKNOWN`）、公式返還対象の `horse_numbers`、出典 `source`、時差付き取得時刻 `acquired_at`、資料の `source_sha256` を記録する。開催日、レースID、結果版は親メタデータの `day`、`race_id`、`id`。確認済みの2状態では出典、取得時刻、SHA256が必須。選択された結果版に記録が無ければ `UNKNOWN` として日次・累積を暫定にする。訂正は新しい `id` で保存してINDEXの `revision_id` に明示する。
+
+`payouts.csv` は的中組合せの `trio` と、任意の券別公式返還確認行 `official_refund` を扱う。組合せは `1-2-3` 形式、払戻は100円券当たり。取消・除外からの導出額は `derived_refund_yen` に補助情報として記録する。不明・矛盾の公式返還、的中組合せ不足、結果未取得、レース取りやめの根拠不足は未精算にする。過去検証の導出返還は従来の精算関数を使う。保存失敗はCLIのJSONと終了コード1で返す。
+
+`INDEX.json` は `day,race_id` および任意の結果 `revision_id` を持つオブジェクトの配列。予想版IDの指定は拒否する。固定済みレースは一覧から省略しても未取得として集計する。完走等の結果は、予想時の全馬に対する馬番集合が一致する場合に精算する。報告には BUY/SKIP/HOLD、未精算の理由、日次・累積利益、実質・総額回収率、最大DD、純損失の最大連敗、的中払戻1件・上位3件除外、T00との差、未精算による暫定表示、精算済み購入30・100・300件の評価点を出力する。
+
+## 8日分の過去受入
+
+```bash
+git fetch origin 0ffded1605f8d413f790ab226be83cbe600ca443
+git worktree add --detach REPRO 0ffded1605f8d413f790ab226be83cbe600ca443
+python -m tools_issue81.acceptance DATA REPRO issue77_purchases.csv
+```
+
+`DATA` に受領した6ファイルと `SHA256SUMS.txt`、通常版8日分を `YYYYMMDD.xlsx` として配置する。3着以内に同着がある日は原本の結果版を `YYYYMMDD_result.xlsx` として配置する。11月22日の対象だけを読み取り、的中組合せを照合する。SHA256検証済みの `manifest.json` を保持し、ワークブックは manifest のMD5で照合する。元資料と報告は作業領域に保存する。
+
+`issue77_purchases.csv` は Issue #77 の購入表を `day,race_id,strategy`（`P02` または `V00`）に転記した比較用資料。CLIはパイロットの108件を通常版の予想・クラスから復元した開催日とレースIDで照合し、P02原票、Issue #77掲載購入表との双方向差分を出す。PR #68・#71とIssue #74・#75由来の採点、特徴量再計算、買い目照合を固定コミットから再利用する。旧パイロットコードはP02の条件の出典に用いる。同コードの着順非数値を一律に返還する処理は採用しない。このコマンドの集計は過去検証専用で、発走前・発走後の保存領域や前向き検証の評価点には加算しない。
+
+
+報告の `settled_gross`、`unsettled_gross`、`total_gross` は順に精算済み・未精算・既知の仮想購入総額。既存の `gross` は精算済み総額を表す。利益・回収率は精算済み分で算出し、カバー範囲の欠落や未精算があれば `provisional` を表示する。`coverage` と `daily_coverage` は対象件数、固定件数、未精算購入のあるレース数、欠落理由を示す。対象一覧には固定・保存に失敗した予定レースも含め、判明した発走前保存失敗には `pre_save_failed: true` を指定する。まだ購入判定がないレースの金額は不明のため、既知の購入総額に含めない。
+
+### 保存済み元入力からの隔離再計算
+
+`python -m tools_issue81.independent MANIFEST ADAPTER OUTPUT --input INPUT --prediction PREDICTION --odds ODDS --levels LEVELS --base-time BASE_TIME`
+
+`MANIFEST` は発走前に既存経路で保存されたアーカイブのマニフェスト、`ADAPTER` は固定の Issue #75 再現アダプター、`OUTPUT` は存在しない隔離ディレクトリ。5入力の資料SHAを照合する。12月5日の再計算では Python 3.12 と pandas 2.2.3 を使用した。固定アダプターのマスター読込は実測上 pandas 3 では失敗する。
+
+正式101特徴量を元入力から生成し、保存済み予想から共通DL・人気・オッズを馬単位で照合・接続する。採点入口で両モデルが受け取った共通入力を比較し、生値、欠損、重み付き和でのゼロ扱い、共通DL、採点コードと重みの証跡を保存する。旧score/rankはアダプターが要求する列で、V00/V01の再採点には使わない。取得時刻のないオッズは時刻不明として判定に渡す。
+
+隔離出力は `isolated_replay` として保存する。発走前固定、正式評価INDEXへの登録、精算や配信を呼び出さない。正式経路には別途、時刻付きの実入力、予定集合、承認済み採点実行世代をそろえ、発走前に既存保存ゲートを通す必要がある。
