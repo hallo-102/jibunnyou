@@ -43,15 +43,16 @@ def trial_snapshot(replay, workbook, race, market):
 def snapshot_files(replay, workbook, race, market, *, trial):
     """Build snapshot inputs with explicit trial odds evidence and no inferred timestamps."""
     meta = validation_cli.verify_bundle(replay)
-    expected_lane = "isolated_replay" if trial else "current_scoring_capture"
-    if meta["lane"] != expected_lane or race["day"] != meta["day"]:
+    lanes = {"isolated_replay", "isolated_dl_scoring"} if trial else {"current_scoring_capture"}
+    if meta["lane"] not in lanes or race["day"] != meta["day"]:
         raise ValueError("trial snapshot requires the matching isolated replay")
     raw = workbook.read_bytes()
     if digest(raw) != meta["source_sha256"]["prediction"]:
         raise ValueError("prediction archive differs from the captured replay")
     inputs = validation_cli.unique_map((h["horse_no"], h) for h in
         json.loads((replay / "common_input.json").read_bytes()) if h["race_id"] == race["race_id"])
-    odds_sha = meta["source_sha256"]["odds"] if trial else meta["live_market_sha256"]
+    chances = meta.get("live_market_sha256_by_race", {})
+    odds_sha = chances.get(race["race_id"], meta["source_sha256"]["odds"]) if trial else meta["live_market_sha256"]
     observed = market_observations(market, race, inputs, odds_sha, trial=trial)
     models = {}
     for model, info in meta["models"].items():

@@ -105,15 +105,15 @@ def run(archive_manifest, files, adapter, output, *, fresh=None):
         if not comparison["単勝オッズ"].eq(comparison["tansho"]).all():
             raise ValueError("archived prediction odds differ from archived odds CSV")
     else:
-        race_id = fresh["race_id"]
-        replacements = pd.DataFrame(fresh["rows"]).rename(columns={
-            "horse_no": "馬番", "popularity": "人気", "odds": "単勝オッズ",
-            "raw_dl_rank": "dl_rank", "raw_dl_prob": "dl_prob",
-        })
-        context = context.loc[context["rid_str"].eq(race_id)].drop(
+        captures = fresh.get("races") or {fresh["race_id"]: fresh}
+        replacements = pd.DataFrame([
+            dict(row, rid_str=race) for race, capture in captures.items() for row in capture["rows"]
+        ]).rename(columns={"horse_no": "馬番", "popularity": "人気", "odds": "単勝オッズ",
+                          "raw_dl_rank": "dl_rank", "raw_dl_prob": "dl_prob"})
+        context = context.loc[context["rid_str"].isin(captures)].drop(
             columns=["人気", "単勝オッズ", "dl_rank", "dl_prob"],
         )
-        context = context.merge(replacements, on="馬番", validate="one_to_one", how="outer", indicator=True)
+        context = context.merge(replacements, on=KEYS, validate="one_to_one", how="outer", indicator=True)
         if context.empty or not context["_merge"].eq("both").all():
             raise ValueError("fresh market/DL and scorer entry sets differ")
         context = context.drop(columns="_merge")
@@ -176,7 +176,9 @@ def run(archive_manifest, files, adapter, output, *, fresh=None):
                     feature_columns=FEATURE_COLUMNS, race_count=int(context["rid_str"].nunique()),
                     horse_count=len(context))
     if fresh is not None:
-        metadata.update(lane="current_scoring_capture", live_market_sha256=fresh["source_sha256"])
+        metadata.update(lane="isolated_dl_scoring" if fresh.get("trial") else "current_scoring_capture",
+                        live_market_sha256=fresh.get("source_sha256"),
+                        live_market_sha256_by_race={race: row["source_sha256"] for race, row in captures.items()})
     hashes = preserve(output, {"meta.json": json_bytes(metadata), "common_input.json": payloads["V00"],
                               "predictions.csv": csv_bytes(predictions), "decisions.csv": csv_bytes(decisions)})
     return hashes

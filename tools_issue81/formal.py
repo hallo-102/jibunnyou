@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from . import __main__ as cli
 from .accepted_gate.gate import annotate, expectations, gate
 from .accepted_gate.prototype import EXCLUSIONS, reconcile
+from .dl_capture import verify_generation
 from .independent import run
 from .integration import snapshot_files
 from .validation import STRATEGIES, csv_bytes, digest, json_bytes, preserve, read_csv
@@ -53,6 +54,8 @@ def read_capture(market_path, log_path, dl_path, response_path, expected, *, day
         raise ValueError("acquisition log does not bind a real quote response")
     if (dl.get("lane") != "observed" or dl.get("market_sha256") != expected["market_sha256"]
             or dl.get("input_sha256") != expected["input_sha256"]
+            or (dl.get("acquisition_log_sha256") is not None
+                and dl["acquisition_log_sha256"] != expected["acquisition_log_sha256"])
             or dl.get("runtime_source_sha256") != dl_runtime):
         raise ValueError("recompute DL with the exact observed market and input workbook")
     observed, dl_at = (datetime.fromisoformat(value) for value in (log["completed_at"], dl["completed_at"]))
@@ -136,11 +139,14 @@ class FormalStore:
         preserve(receipt, {"meta.json": json_bytes(approval)},
                  deadline=None if receipt.exists() else min(starts).isoformat())
 
-    def publish_prediction(self, archive_manifest, files, adapter, race_id, day, capture_paths, hashes):
+    def publish_prediction(self, archive_manifest, files, adapter, race_id, day, capture_paths, hashes,
+                           *, training_master):
         key = (day, race_id)
         if key not in self.keys or key in self.excluded or key in self.cancelled:
             raise ValueError("race is outside the eligible pre-declared schedule")
         row = self.rows[key]
+        dl_path = capture_paths[2]
+        verify_generation(dl_path, training_master, adapter, self.approval["dl_runtime_sha256"])
         start = datetime.fromisoformat(row["scheduled_start_at"])
         evidence, rows, raw_inputs = read_capture(
             *capture_paths, hashes, day=day, race_id=race_id, horses=set(row["horse_numbers"]), start=start,
