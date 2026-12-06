@@ -52,7 +52,8 @@ def snapshot_files(replay, workbook, race, market, *, trial):
     inputs = validation_cli.unique_map((h["horse_no"], h) for h in
         json.loads((replay / "common_input.json").read_bytes()) if h["race_id"] == race["race_id"])
     chances = meta.get("live_market_sha256_by_race", {})
-    odds_sha = chances.get(race["race_id"], meta["source_sha256"]["odds"]) if trial else meta["live_market_sha256"]
+    fallback = meta["source_sha256"]["odds"] if trial else meta["live_market_sha256"]
+    odds_sha = chances.get(race["race_id"], fallback)
     observed = market_observations(market, race, inputs, odds_sha, trial=trial)
     models = {}
     for model, info in meta["models"].items():

@@ -88,6 +88,47 @@ def read_capture(market_path, log_path, dl_path, response_path, expected, *, day
     return evidence, rows, (market_bytes, log_bytes, dl_bytes, response)
 
 
+def check_next_week_sources(day, training_master, levels, generation, approved):
+    """For the first proposed weekend, require independently approved content covering 12/5–6."""
+    if day not in {"20261212", "20261213"}:
+        return
+    from openpyxl import load_workbook
+
+    if (approved["training_master_sha256"] != generation["training_master_sha256"]
+            or approved["training_cutoff"] != generation["training_cutoff"]):
+        raise ValueError("training master or cutoff differs from the pre-declared day policy")
+    read_artifact(training_master, approved["training_master_sha256"])
+    read_artifact(levels, approved["race_levels_sha256"])
+    expected = {
+        (f"2026120{4 + session}", f"2026{venue}{meeting:02}{session:02}{race:02}")
+        for session in (1, 2) for venue, meeting in (("06", 5), ("07", 4), ("09", 5))
+        for race in range(1, 13)
+    }
+    actual = set()
+    master = load_workbook(training_master, read_only=True, data_only=True)
+    try:
+        for date in ("20261205", "20261206"):
+            if date not in master:
+                raise ValueError(f"training master lacks confirmed day {date}")
+            rows = iter(master[date].values)
+            header = next(rows)
+            race, horse = (header.index(name) for name in ("レースID", "馬 番"))
+            actual.update((date, str(row[race])) for row in rows if row[horse] is not None)
+    finally:
+        master.close()
+    book = load_workbook(levels, read_only=True, data_only=True)
+    try:
+        rows = iter(book["races"].values)
+        header = next(rows)
+        race, date = (header.index(name) for name in ("race_id", "date"))
+        found = {(str(row[date]), str(row[race])) for row in rows
+                 if str(row[date]) in {"20261205", "20261206"}}
+    finally:
+        book.close()
+    if actual != expected or found != expected:
+        raise ValueError("training master and race_levels must contain the complete official 12/5–6 scope")
+
+
 class FormalStore:
     """Read an already separately authorized local scope. No activation command."""
 
@@ -141,47 +182,84 @@ class FormalStore:
 
     def publish_prediction(self, archive_manifest, files, adapter, race_id, day, capture_paths, hashes,
                            *, training_master):
-        key = (day, race_id)
-        if key not in self.keys or key in self.excluded or key in self.cancelled:
-            raise ValueError("race is outside the eligible pre-declared schedule")
-        row = self.rows[key]
-        dl_path = capture_paths[2]
-        verify_generation(dl_path, training_master, adapter, self.approval["dl_runtime_sha256"])
-        start = datetime.fromisoformat(row["scheduled_start_at"])
-        evidence, rows, raw_inputs = read_capture(
-            *capture_paths, hashes, day=day, race_id=race_id, horses=set(row["horse_numbers"]), start=start,
-            provider=self.approval["market_provider"], dl_runtime=self.approval["dl_runtime_sha256"],
-        )
-        read_artifact(files["input"], hashes["input_sha256"])
+        result = self.publish_predictions(archive_manifest, files, adapter, day,
+                                          {race_id: (capture_paths, hashes)}, training_master=training_master)[race_id]
+        if result["state"] == "HOLD":
+            raise ValueError(result["reason"])
+        return result["latch"]
+
+    def publish_predictions(self, archive_manifest, files, adapter, day, captures, *, training_master):
+        """Score a same-day batch once; publish each race before its individual boundary."""
         archive = json.loads(archive_manifest.read_bytes())
         if archive.get("day") != day or archive.get("mode") != "prospective":
             raise ValueError("current day prospective input archive required")
+        verified, fresh, outcome = {}, {}, {}
+        checked_sources = set()
+        for race, (paths, hashes) in captures.items():
+            key = (day, race)
+            if key not in self.keys or key in self.excluded or key in self.cancelled:
+                raise ValueError("race is outside the eligible pre-declared schedule")
+            planned = self.rows[key]
+            start = datetime.fromisoformat(planned["scheduled_start_at"])
+            try:
+                if datetime.now(timezone.utc) >= start:
+                    raise ValueError("scheduled start has passed")
+                dl = verify_generation(paths[2], training_master, adapter, self.approval["dl_runtime_sha256"])
+                source_key = (dl["training_master_sha256"], dl["training_cutoff"])
+                if source_key not in checked_sources:
+                    check_next_week_sources(day, training_master, files["levels"], dl,
+                                            self.approval.get("input_refresh", {}).get(day, {}))
+                    checked_sources.add(source_key)
+                evidence, rows, raw = read_capture(
+                    *paths, hashes, day=day, race_id=race, horses=set(planned["horse_numbers"]), start=start,
+                    provider=self.approval["market_provider"], dl_runtime=self.approval["dl_runtime_sha256"],
+                )
+                read_artifact(files["input"], hashes["input_sha256"])
+            except (OSError, ValueError, KeyError) as error:
+                outcome[race] = dict(state="HOLD", reason=str(error))
+                continue
+            fresh[race] = dict(source_sha256=hashes["market_sha256"], rows=rows)
+            verified[race] = (start, planned, evidence, raw)
+
+        if not fresh:
+            return outcome
         with TemporaryDirectory(prefix="formal-capture-", dir=self.root) as temp:
             path = Path(temp)
             captured = path / "capture"
-            fresh = dict(race_id=race_id, source_sha256=hashes["market_sha256"], rows=rows)
-            run(archive_manifest, files, adapter, captured, fresh=fresh)
-            stamp = datetime.now(timezone.utc)
-            if not datetime.fromisoformat(evidence["dl_completed_at"]) <= stamp < start:
-                raise ValueError("scoring finished outside the authorized start boundary")
-            seal = dict(day=day, race_id=race_id, id="independent", eligible=True,
-                        race_class=row["race_class"], scheduled_start_at=start.isoformat(),
-                        generated_at=stamp.isoformat(), decision_at=stamp.isoformat(), fixed_at=stamp.isoformat())
-            snapshot = snapshot_files(captured, files["prediction"], seal, evidence, trial=False)
-            for name, data in snapshot.items():
-                (path / name).write_bytes(data)
-            # Actual response/log/DL bytes are kept beside the hash-bound snapshot.
-            preserve(self.root / "captures" / day / race_id, dict(
-                zip(("market.json", "acquisition.json", "dl.json", "response.bin"), raw_inputs, strict=True),
-                **{"scoring_meta.json": (captured / "meta.json").read_bytes()},
-            ))
-            cli.save_pre(self.store, path, formal=True)
-            pre = cli.bundle(self.store, "pre_race", seal)
-            decisions = read_csv(pre / "decisions.csv")
-            if ({r["strategy_id"] for r in decisions} != set(STRATEGIES) or len(decisions) != len(STRATEGIES)
-                    or any(r["reason"] == "actual_model_mismatch" for r in decisions)):
-                raise ValueError("incomplete or unapproved strategy generation")
-            return cli.freeze_pre(self.store, dict(day=day, race_id=race_id, snapshot_id=seal["id"]), formal=True)
+            try:
+                run(archive_manifest, files, adapter, captured, fresh={"races": fresh})
+            except (OSError, ValueError, KeyError) as error:
+                outcome.update({race: dict(state="HOLD", reason=str(error)) for race in fresh})
+                return outcome
+            generated_at = datetime.now(timezone.utc)
+            for race in sorted(verified, key=lambda item: verified[item][0]):
+                start, planned, evidence, raw = verified[race]
+                try:
+                    stamp = datetime.now(timezone.utc)
+                    if not datetime.fromisoformat(evidence["dl_completed_at"]) <= generated_at <= stamp < start:
+                        raise ValueError("scoring or publication finished outside the authorized start boundary")
+                    seal = dict(day=day, race_id=race, id="independent", eligible=True,
+                                race_class=planned["race_class"], scheduled_start_at=start.isoformat(),
+                                generated_at=generated_at.isoformat(), decision_at=stamp.isoformat(),
+                                fixed_at=stamp.isoformat())
+                    snapshot = snapshot_files(captured, files["prediction"], seal, evidence, trial=False)
+                    for name, data in snapshot.items():
+                        (path / name).write_bytes(data)
+                    preserve(self.root / "captures" / day / race, dict(
+                        zip(("market.json", "acquisition.json", "dl.json", "response.bin"), raw, strict=True),
+                        **{"scoring_meta.json": (captured / "meta.json").read_bytes()},
+                    ), deadline=start.isoformat())
+                    cli.save_pre(self.store, path, formal=True)
+                    pre = cli.bundle(self.store, "pre_race", seal)
+                    decisions = read_csv(pre / "decisions.csv")
+                    if ({r["strategy_id"] for r in decisions} != set(STRATEGIES) or len(decisions) != len(STRATEGIES)
+                            or any(r["reason"] == "actual_model_mismatch" for r in decisions)):
+                        raise ValueError("incomplete or unapproved strategy generation")
+                    latch = cli.freeze_pre(self.store, dict(day=day, race_id=race, snapshot_id=seal["id"]), formal=True)
+                    outcome[race] = dict(state="FIXED", latch=latch)
+                except (OSError, ValueError, KeyError) as error:
+                    outcome[race] = dict(state="HOLD", reason=str(error))
+        return outcome
 
     def publish_result(self, source, artifact, artifact_sha):
         raw = read_artifact(artifact, artifact_sha)

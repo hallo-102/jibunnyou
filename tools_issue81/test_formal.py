@@ -111,3 +111,39 @@ class FormalEvidenceTests(unittest.TestCase):
             (authorization / "manifest.json").write_bytes(json_bytes({"meta.json": digest(changed_bytes)}))
             with self.assertRaisesRegex(ValueError, "conflicting immutable bundle"):
                 FormalStore(root)
+
+
+    def test_batch_reports_hold_when_actual_clock_is_past_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FormalStore.__new__(FormalStore)
+            past = datetime.now(timezone.utc) - timedelta(days=1)
+            day = past.strftime("%Y%m%d")
+            race = "202606050201"
+            store.keys = {(day, race)}
+            store.cancelled = set()
+            store.excluded = set()
+            store.rows = {(day, race): {"scheduled_start_at": past.isoformat()}}
+            source = Path(directory) / "archive.json"
+            source.write_bytes(json_bytes(dict(day=day, mode="prospective")))
+            holds = store.publish_predictions(source, {}, Path(directory), day, {race: ((), {})},
+                                              training_master=Path(directory))
+            self.assertEqual(holds, {race: {"state": "HOLD", "reason": "scheduled start has passed"}})
+
+    def test_old_master_cannot_pass_next_week_freshness_gate(self):
+        from openpyxl import Workbook
+        from .formal import check_next_week_sources
+
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory)
+            master = parent / "master.xlsx"
+            levels = parent / "levels.xlsx"
+            book = Workbook()
+            book.active.title = "20261130"
+            book.save(master)
+            book.save(levels)
+            sha = digest(master.read_bytes())
+            cutoff = "2026-12-12T06:00:00+09:00"
+            generation = dict(training_master_sha256=sha, training_cutoff=cutoff)
+            approved = dict(generation, race_levels_sha256=digest(levels.read_bytes()))
+            with self.assertRaisesRegex(ValueError, "confirmed day 20261205"):
+                check_next_week_sources("20261212", master, levels, generation, approved)
