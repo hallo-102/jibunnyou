@@ -12,7 +12,7 @@ from zipfile import BadZipFile, ZipFile
 from pathlib import Path
 
 from .official_refunds import official_tickets, refund_evidence
-from .policy import FEATURE_COLUMNS, RUNTIME_SOURCES, SCORING_COMMIT, VERSIONS
+from .policy import FEATURE_COLUMNS, RUNTIME_SOURCES, SCORING_COMMIT, STAGES, VERSIONS
 from .validation import (
     FEATURE_COMMIT, MODELS, NON_RUNNER, STRATEGIES, combo, csv_bytes, decision, digest, json_bytes, payout, preserve,
     read_csv, settle, summarize, verify_pre_times,
@@ -36,8 +36,14 @@ def check_sha(value, label):
         raise ValueError(f"invalid SHA256: {label}")
 
 
-def save_pre(root, source):
+def check_lane(meta, trial):
+    if meta.get("lane", "evaluation") != ("isolated_integration" if trial else "evaluation"):
+        raise ValueError("snapshot belongs to a different evaluation lane")
+
+
+def save_pre(root, source, *, trial=False):
     meta = json.loads((source / "meta.json").read_text())
+    check_lane(meta, trial)
     folder = bundle(root, "pre_race", meta)
     prediction_rows = read_csv(source / "predictions.csv")
     features = read_csv(source / "features.csv")
@@ -180,8 +186,6 @@ def common_input_sha256(meta, predictions, features):
 
 
 def validate_features(features):
-    stages = ("total_raw", "score_raw", "extra_penalty", "favorite_risk", "rest_dist_risk",
-              "dl_score", "dl_bonus", "best_weight_total", "five_block_rank", "data_confidence", "risk_score")
     names = set(FEATURE_COLUMNS)
     for row in features:
         labels = json.loads(row["missing_features"])
@@ -201,7 +205,7 @@ def validate_features(features):
                 raise ValueError(f"missing value without evidence: {name}")
             if value != "" and (not math.isfinite(float(value)) or imputed.get(name) == "unfilled"):
                 raise ValueError(f"invalid feature value: {name}")
-        for stage in stages:
+        for stage in STAGES:
             if not math.isfinite(float(row[stage])):
                 raise ValueError(f"invalid intermediate score: {stage}")
 
@@ -254,10 +258,11 @@ def validate_ranks(predictions, features, grades):
             raise ValueError("S-rank differs from approved criteria")
 
 
-def freeze_pre(root, item):
+def freeze_pre(root, item, *, trial=False):
     """Commit the only evaluation snapshot for a race before scheduled start."""
     pre = bundle(root, "pre_race", dict(item, id=item["snapshot_id"]))
     meta = verify_bundle(pre)
+    check_lane(meta, trial)
     latch = pre.parent.parent / "evaluation" / "selected"
     if latch.is_dir():
         fixed = verify_bundle(latch)
@@ -283,8 +288,9 @@ def freeze_pre(root, item):
     return fixed
 
 
-def save_post(root, source):
+def save_post(root, source, *, trial=False):
     meta = json.loads((source / "meta.json").read_text())
+    check_lane(meta, trial)
     folder = bundle(root, "post_race", meta)
     if meta["race_state"] not in {"completed", "cancelled", "not_held", "unacquired", "held"}:
         raise ValueError("unknown race state")
@@ -318,7 +324,7 @@ def unique_map(items):
     return result
 
 
-def evaluate(root, index):
+def evaluate(root, index, *, trial=False):
     supplied = {(item["day"], item["race_id"]) for item in index}
     known = {(p.parts[-4], p.parts[-3]) for p in root.glob("*/*/evaluation/*")
              if p.name in {"schedule", "selected"}}
@@ -345,6 +351,7 @@ def evaluate(root, index):
             fixed = verify_bundle(latch)
             pre = bundle(root, "pre_race", dict(item, id=fixed["snapshot_id"]))
             meta = verify_bundle(pre)
+            check_lane(meta, trial)
         except FileNotFoundError:
             coverage[race] = "snapshot_missing_or_save_failed"
             statuses.append(dict(day=race[0], race_id=race[1], decision="HOLD",
@@ -370,6 +377,7 @@ def evaluate(root, index):
             post = bundle(root, "post_race", dict(item, id=post_id))
             try:
                 evidence = verify_bundle(post)
+                check_lane(evidence, trial)
             except FileNotFoundError:
                 coverage[race] = "result_material_missing"
                 post_id = None
@@ -446,6 +454,7 @@ def evaluate(root, index):
     cumulative, overall_coverage = report_scope()
     daily = {day: report_scope(day) for day in sorted({day for day, _ in seen})}
     return {"settlements": settlements, "collection_status": statuses,
+            **({"lane": "isolated_integration"} if trial else {}),
             "cumulative": cumulative, "coverage": overall_coverage,
             "provisional": overall_coverage["provisional"],
             "daily": {day: scope[0] for day, scope in daily.items()},

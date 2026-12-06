@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from .policy import FEATURE_COLUMNS, RUNTIME_SOURCES, SCORING_COMMIT
+from .policy import FEATURE_COLUMNS, RUNTIME_SOURCES, SCORING_COMMIT, STAGES
 from .validation import FEATURE_COMMIT, MODELS, STRATEGIES, csv_bytes, decision, digest, json_bytes, preserve
 
 KEYS = ["rid_str", "馬番"]
@@ -116,7 +116,8 @@ def run(archive_manifest, files, adapter, output):
         if (name, info["file_sha256"], info["effective_sha256"]) != MODELS[model]:
             raise ValueError(f"weights do not match the approved {model} model")
         models[model] = dict(model_name=name, **{k: info[k] for k in (
-            "config_commit", "file_sha256", "effective_sha256")})
+            "config_commit", "file_sha256", "effective_sha256")},
+                             config_sha256=digest(generations.git_blob(info["config_commit"], "config/production_model.json")))
         for race, group in scored.groupby("rid_str"):
             ranked = group.sort_values("rank")
             inputs = frame.loc[frame["rid_str"].eq(race)].set_index("馬番")
@@ -129,7 +130,8 @@ def run(archive_manifest, files, adapter, output):
                 for horse, rank in zip(ranked["馬番"], ranked["rank"])
             ]
             predictions.extend(dict(race_id=race, model_id=model, horse_no=int(row["馬番"]),
-                                    rank=int(row["rank"]), score=float(row["score"]))
+                                    rank=int(row["rank"]), score=float(row["score"]), grade=grades[race, model],
+                                    **{name: float(row[name]) for name in STAGES})
                                for row in ranked.to_dict("records"))
     if payloads["V00"] != payloads["V01"]:
         raise ValueError("V00 and V01 consumed different scoring inputs")
@@ -140,12 +142,20 @@ def run(archive_manifest, files, adapter, output):
             decisions.append(dict(race_id=race, **decision(strategy, populations[race, model],
                                                          grades[race, model], eligible, observed=False)))
 
+    loaded_dependencies = {}
+    for module in tuple(sys.modules.values()):
+        filename = getattr(module, "__file__", None)
+        if filename:
+            path = Path(filename).resolve()
+            if path.is_relative_to(adapter.resolve()) and path.suffix == ".py":
+                loaded_dependencies[path.relative_to(adapter.resolve()).as_posix()] = digest(path.read_bytes())
     metadata = dict(day=day, lane="isolated_replay", eligible_for_formal_evaluation=False,
                     captured_at=datetime.now(timezone.utc).isoformat(), archive_saved_at=archive["saved_at"],
                     archive_manifest_sha256=digest(manifest_bytes), source_sha256=source_hashes,
                     feature_commit=FEATURE_COMMIT, generator_sha256=generator_sha,
                     scoring_commit=actual, scoring_source_sha256=scorer_sources, models=models,
                     python_version=sys.version.split()[0], pandas_version=pd.__version__,
+                    loaded_adapter_dependencies_sha256=loaded_dependencies,
                     common_input_sha256=digest(payloads["V00"]), odds_observed_at=None,
                     feature_columns=FEATURE_COLUMNS, race_count=int(context["rid_str"].nunique()),
                     horse_count=len(context))

@@ -124,3 +124,6 @@ RUNTIME_SOURCES = {
     "tools_baseline_repro/reproduce.py": "25b2848243678648c07ba56b30e67d3d1c841387ce18f7f0386ea79941d6c0f7",
     "tools_baseline_repro/adapter/generations.py": "16d303fa799926c7590c7afe43af008a7e332a3ea52cf62569c3c32ee8ac13da",
 }
+
+STAGES = ("total_raw", "score_raw", "extra_penalty", "favorite_risk", "rest_dist_risk",
+          "dl_score", "dl_bonus", "best_weight_total", "five_block_rank", "data_confidence", "risk_score")
