@@ -147,3 +147,89 @@ class FormalEvidenceTests(unittest.TestCase):
             approved = dict(generation, race_levels_sha256=digest(levels.read_bytes()))
             with self.assertRaisesRegex(ValueError, "confirmed day 20261205"):
                 check_next_week_sources("20261212", master, levels, generation, approved)
+
+    def test_mixed_batch_preserves_normal_race_after_local_failures(self):
+        from unittest.mock import patch
+        from . import formal
+        from .validation import STRATEGIES
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = FormalStore.__new__(FormalStore)
+            store.root, store.store = root, root / "records"
+            now = datetime.now(timezone.utc)
+            day = (now + timedelta(days=1)).strftime("%Y%m%d")
+            ids = [f"{day[:4]}060501{n:02}" for n in range(1, 5)]
+            store.keys = {(day, r) for r in ids}
+            store.excluded, store.cancelled = set(), set()
+            store.rows = {key: {"scheduled_start_at": (now + timedelta(days=1)).isoformat(),
+                                "horse_numbers": [1], "race_class": "1勝"} for key in store.keys}
+            store.approval = {"dl_runtime_sha256": "test", "market_provider": "test"}
+            archive = root / "archive.json"
+            archive.write_bytes(json_bytes(dict(day=day, mode="prospective")))
+            capture = {r: ((root, root, root, root), {"market_sha256": "x", "input_sha256": "x"}) for r in ids}
+            order = []
+
+            def read(*_args, race_id, **_kwargs):
+                if race_id == ids[0]:
+                    raise ValueError("capture unavailable")
+                result = {"dl_completed_at": now.isoformat(), "race_id": race_id}
+                return result, [{"horse_no": 1}], (b"a", b"b", b"c", b"d")
+
+            def score(_archive, _files, _adapter, output, *, fresh):
+                races = list(fresh["races"])
+                if len(races) > 1 or races[0] == ids[2]:
+                    raise ValueError("calculation failed")
+                output.mkdir()
+                (output / "meta.json").write_bytes(b"{}")
+                order.append(("score", races[0]))
+
+            def snapshot(_capture, _workbook, seal, _evidence, *, trial):
+                return {"meta.json": json_bytes(seal)}
+
+            def save(_root, bundle, **_kw):
+                if json.loads((bundle / "meta.json").read_bytes())["race_id"] == ids[3]:
+                    raise OSError("storage failed")
+
+            def freeze(_root, row, **_kw):
+                order.append(("freeze", row["race_id"]))
+                return row
+
+            with patch.multiple(formal, verify_generation=lambda *_: {"training_master_sha256": "x",
+                                                                       "training_cutoff": "x"},
+                                check_next_week_sources=lambda *_: None, read_capture=read, run=score,
+                                read_artifact=lambda *_: b"archive", snapshot_files=snapshot,
+                                read_csv=lambda *_: [{"strategy_id": s, "reason": ""} for s in STRATEGIES]), \
+                    patch.object(formal.cli, "save_pre", side_effect=save), patch.object(formal.cli, "freeze_pre", side_effect=freeze):
+                actual = store.publish_predictions(archive, {"input": root, "levels": root, "prediction": root},
+                                                   root, day, capture, training_master=root)
+            self.assertEqual([actual[r]["state"] for r in ids], ["HOLD", "FIXED", "HOLD", "HOLD"])
+            self.assertEqual(order, [("score", ids[1]), ("freeze", ids[1]), ("score", ids[3])])
+
+    def test_later_week_checks_independent_result_scope(self):
+        from openpyxl import Workbook
+        from .formal import check_next_week_sources
+
+        with tempfile.TemporaryDirectory() as tmp:
+            master, levels = (Path(tmp) / name for name in ("master.xlsx", "levels.xlsx"))
+            date, race = "20261213", "202606050401"
+            book = Workbook()
+            book.active.title = date
+            book.active.append(("レースID", "馬 番"))
+            book.active.append((race, 1))
+            book.save(master)
+            book = Workbook()
+            book.active.title = "races"
+            book.active.append(("race_id", "date"))
+            book.active.append((race, date))
+            book.save(levels)
+            generation = dict(training_master_sha256=digest(master.read_bytes()),
+                              training_cutoff="2026-12-19T06:00:00+09:00")
+            approved = dict(generation, race_levels_sha256=digest(levels.read_bytes()),
+                            required_results=[dict(day=date, race_id=race)])
+            check_next_week_sources("20261219", master, levels, generation, approved)
+            with self.assertRaisesRegex(ValueError, "scope is missing"):
+                check_next_week_sources("20261219", master, levels, generation, dict(approved, required_results=[]))
+            with self.assertRaisesRegex(ValueError, "complete approved"):
+                check_next_week_sources("20261219", master, levels, generation, dict(
+                    approved, required_results=[dict(day=date, race_id="202606050402")]))

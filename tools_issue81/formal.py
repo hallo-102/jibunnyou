@@ -89,9 +89,9 @@ def read_capture(market_path, log_path, dl_path, response_path, expected, *, day
 
 
 def check_next_week_sources(day, training_master, levels, generation, approved):
-    """For the first proposed weekend, require independently approved content covering 12/5–6."""
-    if day not in {"20261212", "20261213"}:
-        return
+    """Require the pre-declared historical scope for every approved day."""
+    if not approved:
+        raise ValueError("day-specific master freshness policy is missing")
     from openpyxl import load_workbook
 
     if (approved["training_master_sha256"] != generation["training_master_sha256"]
@@ -99,15 +99,24 @@ def check_next_week_sources(day, training_master, levels, generation, approved):
         raise ValueError("training master or cutoff differs from the pre-declared day policy")
     read_artifact(training_master, approved["training_master_sha256"])
     read_artifact(levels, approved["race_levels_sha256"])
-    expected = {
-        (f"2026120{4 + session}", f"2026{venue}{meeting:02}{session:02}{race:02}")
-        for session in (1, 2) for venue, meeting in (("06", 5), ("07", 4), ("09", 5))
-        for race in range(1, 13)
-    }
+    if day in {"20261212", "20261213"}:
+        expected = {
+            (f"2026120{4 + session}", f"2026{venue}{meeting:02}{session:02}{race:02}")
+            for session in (1, 2) for venue, meeting in (("06", 5), ("07", 4), ("09", 5))
+            for race in range(1, 13)
+        }
+    else:
+        configured = approved.get("required_results", [])
+        expected = {(row["day"], row["race_id"]) for row in configured}
+        if not expected or len(expected) != len(configured):
+            raise ValueError("independent required result scope is missing or duplicated")
+    days = {date for date, _ in expected}
+    if max(days) >= day or max(days) >= datetime.fromisoformat(approved["training_cutoff"]).strftime("%Y%m%d"):
+        raise ValueError("required result scope reaches the prediction or training cutoff day")
     actual = set()
     master = load_workbook(training_master, read_only=True, data_only=True)
     try:
-        for date in ("20261205", "20261206"):
+        for date in sorted(days):
             if date not in master:
                 raise ValueError(f"training master lacks confirmed day {date}")
             rows = iter(master[date].values)
@@ -122,11 +131,11 @@ def check_next_week_sources(day, training_master, levels, generation, approved):
         header = next(rows)
         race, date = (header.index(name) for name in ("race_id", "date"))
         found = {(str(row[date]), str(row[race])) for row in rows
-                 if str(row[date]) in {"20261205", "20261206"}}
+                 if str(row[date]) in days}
     finally:
         book.close()
     if actual != expected or found != expected:
-        raise ValueError("training master and race_levels must contain the complete official 12/5–6 scope")
+        raise ValueError("training master and race_levels must contain the complete approved result scope")
 
 
 class FormalStore:
@@ -226,13 +235,30 @@ class FormalStore:
         with TemporaryDirectory(prefix="formal-capture-", dir=self.root) as temp:
             path = Path(temp)
             captured = path / "capture"
+            ordered = sorted(verified, key=lambda item: verified[item][0])
+
+            def retries():
+                # Yield immediately so publication is not delayed by subsequent retries.
+                for race in ordered:
+                    if datetime.now(timezone.utc) >= verified[race][0]:
+                        outcome[race] = dict(state="HOLD", reason="deadline passed before individual retry")
+                        continue
+                    isolated = path / f"retry-{race}"
+                    try:
+                        run(archive_manifest, files, adapter, isolated, fresh={"races": {race: fresh[race]}})
+                    except (OSError, ValueError, KeyError, RuntimeError) as error:
+                        outcome[race] = dict(state="HOLD", reason=str(error))
+                    else:
+                        yield race, isolated, datetime.now(timezone.utc)
+
             try:
                 run(archive_manifest, files, adapter, captured, fresh={"races": fresh})
-            except (OSError, ValueError, KeyError) as error:
-                outcome.update({race: dict(state="HOLD", reason=str(error)) for race in fresh})
-                return outcome
-            generated_at = datetime.now(timezone.utc)
-            for race in sorted(verified, key=lambda item: verified[item][0]):
+            except (OSError, ValueError, KeyError, RuntimeError):
+                scored = retries()
+            else:
+                generated_at = datetime.now(timezone.utc)
+                scored = ((race, captured, generated_at) for race in ordered)
+            for race, captured, generated_at in scored:
                 start, planned, evidence, raw = verified[race]
                 try:
                     stamp = datetime.now(timezone.utc)

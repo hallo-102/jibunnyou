@@ -95,9 +95,9 @@ def run(archive_manifest, files, adapter, output, *, fresh=None):
         saved[[*KEYS, *context_columns[5:], "dl_rank", "dl_prob", "score", "rank"]],
         on=KEYS, validate="one_to_one",
     )
-    if len(context) != len(features) or set(map(tuple, context[KEYS].values)) != set(map(tuple, saved[KEYS].values)):
-        raise ValueError("archived DL and regenerated participant keys differ")
     if fresh is None:
+        if len(context) != len(features) or set(map(tuple, context[KEYS].values)) != set(map(tuple, saved[KEYS].values)):
+            raise ValueError("archived DL and regenerated participant keys differ")
         comparison = context.assign(race_no=context["rid_str"].str[-2:]).merge(
             odds[["place", "race_no", "umaban", "tansho"]], left_on=["場所", "race_no", "馬番"],
             right_on=["place", "race_no", "umaban"], how="left", validate="one_to_one",
@@ -117,6 +117,9 @@ def run(archive_manifest, files, adapter, output, *, fresh=None):
         if context.empty or not context["_merge"].eq("both").all():
             raise ValueError("fresh market/DL and scorer entry sets differ")
         context = context.drop(columns="_merge")
+        if set(map(tuple, context[KEYS].values)) != set(map(tuple, features.loc[
+                features["rid_str"].isin(captures), KEYS].values)):
+            raise ValueError("fresh market and generated feature horse sets differ")
     frame = features[[*KEYS, *FEATURE_COLUMNS]].merge(context, on=KEYS, validate="one_to_one")
     options = dict(pipeline.__dict__)
     evidence_context = context[[*KEYS, *context_columns, "dl_rank", "dl_prob"]].assign(dl_bonus_factor=pipeline.DL_SCORE_BONUS)
