@@ -29,6 +29,8 @@ def capture_input(pd, frame, context):
         rows.append(dict(race_id=row["rid_str"], horse_no=int(row["馬番"]), features=values,
                          imputation=missing, popularity=int(row["人気"]), odds=float(row["単勝オッズ"]),
                          odds_observed_at=None, dl_score=float(row["dl_score"]),
+                         raw_dl_rank=None if pd.isna(row.get("dl_rank")) else int(row["dl_rank"]),
+                         raw_dl_prob=None if pd.isna(row.get("dl_prob")) else float(row["dl_prob"]),
                          dl_rank_score=float(row["dl_rank_score"]), dl_bonus=(float(row["dl_score"]) - 0.5)
                          * row["dl_bonus_factor"], place=row["場所"], surface=row["芝・ダ"],
                          going=None if pd.isna(row["馬場"]) else row["馬場"],
@@ -39,7 +41,7 @@ def capture_input(pd, frame, context):
     return json.dumps(rows, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
 
 
-def run(archive_manifest, files, adapter, output):
+def run(archive_manifest, files, adapter, output, *, fresh=None):
     manifest_bytes = archive_manifest.read_bytes()
     archive = json.loads(manifest_bytes)
     day = archive["day"]
@@ -95,15 +97,29 @@ def run(archive_manifest, files, adapter, output):
     )
     if len(context) != len(features) or set(map(tuple, context[KEYS].values)) != set(map(tuple, saved[KEYS].values)):
         raise ValueError("archived DL and regenerated participant keys differ")
-    comparison = context.assign(race_no=context["rid_str"].str[-2:]).merge(
-        odds[["place", "race_no", "umaban", "tansho"]], left_on=["場所", "race_no", "馬番"],
-        right_on=["place", "race_no", "umaban"], how="left", validate="one_to_one",
-    )
-    if not comparison["単勝オッズ"].eq(comparison["tansho"]).all():
-        raise ValueError("archived prediction odds differ from archived odds CSV")
+    if fresh is None:
+        comparison = context.assign(race_no=context["rid_str"].str[-2:]).merge(
+            odds[["place", "race_no", "umaban", "tansho"]], left_on=["場所", "race_no", "馬番"],
+            right_on=["place", "race_no", "umaban"], how="left", validate="one_to_one",
+        )
+        if not comparison["単勝オッズ"].eq(comparison["tansho"]).all():
+            raise ValueError("archived prediction odds differ from archived odds CSV")
+    else:
+        race_id = fresh["race_id"]
+        replacements = pd.DataFrame(fresh["rows"]).rename(columns={
+            "horse_no": "馬番", "popularity": "人気", "odds": "単勝オッズ",
+            "raw_dl_rank": "dl_rank", "raw_dl_prob": "dl_prob",
+        })
+        context = context.loc[context["rid_str"].eq(race_id)].drop(
+            columns=["人気", "単勝オッズ", "dl_rank", "dl_prob"],
+        )
+        context = context.merge(replacements, on="馬番", validate="one_to_one", how="outer", indicator=True)
+        if context.empty or not context["_merge"].eq("both").all():
+            raise ValueError("fresh market/DL and scorer entry sets differ")
+        context = context.drop(columns="_merge")
     frame = features[[*KEYS, *FEATURE_COLUMNS]].merge(context, on=KEYS, validate="one_to_one")
     options = dict(pipeline.__dict__)
-    evidence_context = context[[*KEYS, *context_columns]].assign(dl_bonus_factor=pipeline.DL_SCORE_BONUS)
+    evidence_context = context[[*KEYS, *context_columns, "dl_rank", "dl_prob"]].assign(dl_bonus_factor=pipeline.DL_SCORE_BONUS)
     payloads, predictions, models, grades, populations = {}, [], {}, {}, {}
 
     for model, (name, (weights, info)) in zip(("V00", "V01"), generations.weight_generations(pipeline), strict=True):
@@ -140,7 +156,7 @@ def run(archive_manifest, files, adapter, output):
         eligible = group["クラス"].notna().all() and not group["クラス"].astype(str).str.contains("新馬|未勝利|障害").any()
         for strategy, model in STRATEGIES.items():
             decisions.append(dict(race_id=race, **decision(strategy, populations[race, model],
-                                                         grades[race, model], eligible, observed=False)))
+                                                         grades[race, model], eligible, observed=fresh is not None)))
 
     loaded_dependencies = {}
     for module in tuple(sys.modules.values()):
@@ -159,6 +175,8 @@ def run(archive_manifest, files, adapter, output):
                     common_input_sha256=digest(payloads["V00"]), odds_observed_at=None,
                     feature_columns=FEATURE_COLUMNS, race_count=int(context["rid_str"].nunique()),
                     horse_count=len(context))
+    if fresh is not None:
+        metadata.update(lane="current_scoring_capture", live_market_sha256=fresh["source_sha256"])
     hashes = preserve(output, {"meta.json": json_bytes(metadata), "common_input.json": payloads["V00"],
                               "predictions.csv": csv_bytes(predictions), "decisions.csv": csv_bytes(decisions)})
     return hashes

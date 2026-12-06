@@ -36,14 +36,15 @@ def check_sha(value, label):
         raise ValueError(f"invalid SHA256: {label}")
 
 
-def check_lane(meta, trial):
-    if meta.get("lane", "evaluation") != ("isolated_integration" if trial else "evaluation"):
+def check_lane(meta, trial, formal=False):
+    expected = "formal" if formal else "isolated_integration" if trial else "evaluation"
+    if meta.get("lane", "evaluation") != expected:
         raise ValueError("snapshot belongs to a different evaluation lane")
 
 
-def save_pre(root, source, *, trial=False):
+def save_pre(root, source, *, trial=False, formal=False):
     meta = json.loads((source / "meta.json").read_text())
-    check_lane(meta, trial)
+    check_lane(meta, trial, formal)
     folder = bundle(root, "pre_race", meta)
     prediction_rows = read_csv(source / "predictions.csv")
     features = read_csv(source / "features.csv")
@@ -177,6 +178,11 @@ def common_input_sha256(meta, predictions, features):
             "pre_win_odds": str(odds),
             "odds_observed_at": observed.astimezone(timezone.utc).isoformat(),
         }
+        if meta.get("lane") == "formal":
+            by_model[model][horse].update(
+                raw_dl_rank=normalized_number(before["raw_dl_rank"]),
+                raw_dl_prob=normalized_number(before["raw_dl_prob"]),
+            )
     if by_model["V00"] != by_model["V01"]:
         differing = sorted(horse for horse in by_model["V00"].keys() | by_model["V01"].keys()
                            if by_model["V00"].get(horse) != by_model["V01"].get(horse))
@@ -258,11 +264,11 @@ def validate_ranks(predictions, features, grades):
             raise ValueError("S-rank differs from approved criteria")
 
 
-def freeze_pre(root, item, *, trial=False):
+def freeze_pre(root, item, *, trial=False, formal=False):
     """Commit the only evaluation snapshot for a race before scheduled start."""
     pre = bundle(root, "pre_race", dict(item, id=item["snapshot_id"]))
     meta = verify_bundle(pre)
-    check_lane(meta, trial)
+    check_lane(meta, trial, formal)
     latch = pre.parent.parent / "evaluation" / "selected"
     if latch.is_dir():
         fixed = verify_bundle(latch)
@@ -288,9 +294,9 @@ def freeze_pre(root, item, *, trial=False):
     return fixed
 
 
-def save_post(root, source, *, trial=False):
+def save_post(root, source, *, trial=False, formal=False):
     meta = json.loads((source / "meta.json").read_text())
-    check_lane(meta, trial)
+    check_lane(meta, trial, formal)
     folder = bundle(root, "post_race", meta)
     if meta["race_state"] not in {"completed", "cancelled", "not_held", "unacquired", "held"}:
         raise ValueError("unknown race state")
@@ -324,7 +330,7 @@ def unique_map(items):
     return result
 
 
-def evaluate(root, index, *, trial=False):
+def evaluate(root, index, *, trial=False, formal=False):
     supplied = {(item["day"], item["race_id"]) for item in index}
     known = {(p.parts[-4], p.parts[-3]) for p in root.glob("*/*/evaluation/*")
              if p.name in {"schedule", "selected"}}
@@ -351,7 +357,7 @@ def evaluate(root, index, *, trial=False):
             fixed = verify_bundle(latch)
             pre = bundle(root, "pre_race", dict(item, id=fixed["snapshot_id"]))
             meta = verify_bundle(pre)
-            check_lane(meta, trial)
+            check_lane(meta, trial, formal)
         except FileNotFoundError:
             coverage[race] = "snapshot_missing_or_save_failed"
             statuses.append(dict(day=race[0], race_id=race[1], decision="HOLD",
@@ -377,7 +383,7 @@ def evaluate(root, index, *, trial=False):
             post = bundle(root, "post_race", dict(item, id=post_id))
             try:
                 evidence = verify_bundle(post)
-                check_lane(evidence, trial)
+                check_lane(evidence, trial, formal)
             except FileNotFoundError:
                 coverage[race] = "result_material_missing"
                 post_id = None
@@ -454,6 +460,7 @@ def evaluate(root, index, *, trial=False):
     cumulative, overall_coverage = report_scope()
     daily = {day: report_scope(day) for day in sorted({day for day, _ in seen})}
     return {"settlements": settlements, "collection_status": statuses,
+            "formal_confirmed": False,
             **({"lane": "isolated_integration"} if trial else {}),
             "cumulative": cumulative, "coverage": overall_coverage,
             "provisional": overall_coverage["provisional"],

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from . import __main__ as validation_cli
 from .accepted_gate.gate import annotate, gate
 from .policy import FEATURE_COLUMNS, RUNTIME_SOURCES, STAGES, VERSIONS
-from .validation import csv_bytes, digest, json_bytes, read_csv
+from .validation import MODELS, csv_bytes, digest, json_bytes, read_csv
 
 
 def market_observations(market, race, inputs, expected_sha, *, trial=False):
@@ -37,16 +37,22 @@ def market_observations(market, race, inputs, expected_sha, *, trial=False):
 
 
 def trial_snapshot(replay, workbook, race, market):
+    return snapshot_files(replay, workbook, race, market, trial=True)
+
+
+def snapshot_files(replay, workbook, race, market, *, trial):
     """Build snapshot inputs with explicit trial odds evidence and no inferred timestamps."""
     meta = validation_cli.verify_bundle(replay)
-    if meta["lane"] != "isolated_replay" or race["day"] != meta["day"]:
+    expected_lane = "isolated_replay" if trial else "current_scoring_capture"
+    if meta["lane"] != expected_lane or race["day"] != meta["day"]:
         raise ValueError("trial snapshot requires the matching isolated replay")
     raw = workbook.read_bytes()
     if digest(raw) != meta["source_sha256"]["prediction"]:
         raise ValueError("prediction archive differs from the captured replay")
     inputs = validation_cli.unique_map((h["horse_no"], h) for h in
         json.loads((replay / "common_input.json").read_bytes()) if h["race_id"] == race["race_id"])
-    observed = market_observations(market, race, inputs, meta["source_sha256"]["odds"], trial=True)
+    odds_sha = meta["source_sha256"]["odds"] if trial else meta["live_market_sha256"]
+    observed = market_observations(market, race, inputs, odds_sha, trial=trial)
     models = {}
     for model, info in meta["models"].items():
         scorer_sources = meta["scoring_source_sha256"].copy()
@@ -71,6 +77,8 @@ def trial_snapshot(replay, workbook, race, market):
         missing = {k for k, v in values.items() if v is None}
         if set(values) != set(FEATURE_COLUMNS) or imputation != dict.fromkeys(missing, "weighted_sum_zero"):
             raise ValueError("feature or missing-value processing evidence incomplete")
+        if not trial and (before["raw_dl_rank"] is None or before["raw_dl_prob"] is None):
+            raise ValueError("actual common DL input is missing")
         grades[model] = row["grade"]
         key = dict(model_id=model, horse_no=horse)
         predictions.append(dict(key, predicted_rank=row["rank"], selection_rank=row["rank"],
@@ -83,9 +91,15 @@ def trial_snapshot(replay, workbook, race, market):
         features.append(dict(key, **feature_values, **{k: row[k] for k in STAGES},
                              missing_features=json.dumps(sorted(missing)),
                              imputation_status=json.dumps(dict.fromkeys(sorted(missing), "imputed")),
-                             raw_features_json=json_bytes(values).decode().strip()))
+                             raw_features_json=json_bytes(values).decode().strip(),
+                             raw_dl_rank=before.get("raw_dl_rank"), raw_dl_prob=before.get("raw_dl_prob")))
+    if not trial:
+        keys = {(row["model_id"], row["horse_no"]) for row in predictions}
+        expected = {(model, horse) for model in MODELS for horse in inputs}
+        if keys != expected or len(predictions) != len(expected):
+            raise ValueError("scored horse set is incomplete for V00 or V01")
     snapshot = dict(race, grades=grades, models=models, versions=VERSIONS, feature_columns=FEATURE_COLUMNS,
-                    lane="isolated_integration", replay_capture_sha256=meta["common_input_sha256"],
+                    lane="isolated_integration" if trial else "formal", replay_capture_sha256=meta["common_input_sha256"],
                     market_evidence=market, market_evidence_sha256=digest(json_bytes(market)),
                     original_excel_sha256=digest(raw))
     return {"original.xlsx": raw, "meta.json": json_bytes(snapshot), "features.csv": csv_bytes(features),
