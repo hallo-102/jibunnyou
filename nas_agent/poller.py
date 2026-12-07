@@ -36,7 +36,7 @@ class Poller:
                     if result.get("request_hash") == request_hash and result.get("status") in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"}:
                         hint_path.unlink(missing_ok=True)
                         continue
-                atomic_json(hint_path, hint)
+                atomic_json(hint_path, hint, compare_limit=2048)
             self.last_poll_at = utcnow().isoformat()
             for path in spool_page(self.spool / "outbox", self.spool_cursors, "outbox_cursor"):
                 if path.is_symlink() or not path.stem.isdigit() or path.stat().st_size > 65536:
