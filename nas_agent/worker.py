@@ -39,13 +39,15 @@ class Worker:
         self.config, self.github, self.backend = config, github, backend
         self.state = State(Path(config["state_dir"]) / "worker.sqlite")
         self.spool = Path(config["spool_dir"])
+        self.spool_cursors = {}
         self.stop_requested = lambda: False
 
     def publish(self, row):
         number = row["issue_number"]
         pending = "outbox_pending:" + str(number)
         try:
-            atomic_json(beneath(self.spool / "outbox", self.spool / "outbox" / f"{number}.json"), record(self.config, row))
+            path = beneath(self.spool / "outbox", self.spool / "outbox" / f"{number}.json")
+            atomic_json(path, record(self.config, row), compare_limit=65536)
         except OSError:
             # 結果は既にSQLiteに保存済み。端末状態の配信を計算の停止条件にしない。
             self.state.meta(pending, "1")
@@ -234,7 +236,7 @@ class Worker:
             inbox = self.spool / "inbox"
             if not inbox.exists():
                 return
-            for path in spool_page(inbox, self.state, "inbox_cursor"):
+            for path in spool_page(inbox, self.spool_cursors, "inbox_cursor"):
                 policy = load_policy(self.config["policy_file"])
                 if not path.stem.isdigit() or path.is_symlink():
                     continue

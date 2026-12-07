@@ -8,7 +8,7 @@ from pathlib import Path
 import stat
 import tempfile
 
-from .schema import Rejected
+from .schema import Rejected, canonical
 
 POSIX = os.name == "posix"
 
@@ -44,11 +44,20 @@ def private_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def atomic_json(path, payload, *, mode=0o640, gid=None):
+def atomic_json(path, payload, *, mode=0o640, gid=None, compare_limit=None):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         raise Rejected("UNSAFE_SPOOL_PATH")
+    if compare_limit is not None:
+        try:
+            info = path.stat(follow_symlinks=False)
+            if (stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == mode
+                    and (gid is None or info.st_gid == gid)
+                    and canonical(spool_json(path.parent, path, compare_limit)) == canonical(payload)):
+                return
+        except (FileNotFoundError, ValueError, RecursionError):
+            pass  # 欠損や不正な既存JSONは通常のatomic replaceで修復する。
     descriptor, temporary = tempfile.mkstemp(prefix=".nas-agent-", dir=path.parent)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
@@ -93,14 +102,14 @@ def spool_json(root, path, limit):
     return json.loads(data.decode("utf-8"))
 
 
-def spool_page(root, state, key, limit=1000):
-    """履歴を残し、永続cursorの次から一巡する。失敗したファイルにも次回を独占させない。"""
+def spool_page(root, cursors, key, limit=1000):
+    """プロセス内の走査位置から一巡する。処理失敗時も次回は次のファイルから始める。"""
     paths = sorted(Path(root).glob("*.json"))
-    cursor = state.meta(key) or ""
+    cursor = cursors.get(key, "")
     following = [path for path in paths if path.name > cursor]
     preceding = [path for path in paths if path.name <= cursor]
     for path in (following + preceding)[:limit]:
-        state.meta(key, path.name)
+        cursors[key] = path.name
         yield path
 
 

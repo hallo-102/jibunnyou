@@ -16,6 +16,8 @@ class Poller:
     def __init__(self, config, github):
         self.config, self.github = config, github
         self.spool = Path(config["spool_dir"])
+        self.spool_cursors = {}
+        self.last_poll_at = None
         self.state = State(Path(config["state_dir"]) / "poller.sqlite")
 
     def cycle(self):
@@ -34,9 +36,9 @@ class Poller:
                     if result.get("request_hash") == request_hash and result.get("status") in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"}:
                         hint_path.unlink(missing_ok=True)
                         continue
-                atomic_json(hint_path, hint)
-            self.state.meta("last_poll_at", utcnow().isoformat())
-            for path in spool_page(self.spool / "outbox", self.state, "outbox_cursor"):
+                atomic_json(hint_path, hint, compare_limit=2048)
+            self.last_poll_at = utcnow().isoformat()
+            for path in spool_page(self.spool / "outbox", self.spool_cursors, "outbox_cursor"):
                 if path.is_symlink() or not path.stem.isdigit() or path.stat().st_size > 65536:
                     continue
                 payload = spool_json(self.spool / "outbox", path, 65536)

@@ -672,8 +672,12 @@ def test_audit_includes_raceday_odds(tmp_path, monkeypatch):
     assert name in before['files'] and before['files'][name] != after['files'][name]
 
 
-def test_spool_paging_reaches_new_job_and_report_after_1000_old_files(setup):
-    from nas_agent.report import record
+@pytest.mark.parametrize("lose_runtime", [False, True])
+def test_spool_paging_reaches_new_job_and_report_after_1000_old_files(setup, tmp_path, monkeypatch, lose_runtime):
+    from nas_agent.__main__ import read_cycle_health, run_cycle
+    from nas_agent.files import spool_json
+    from nas_agent.report import comment, record
+    from nas_agent.schema import digest
     config, poll_config, api, job, _ = setup
     approve(config, api)
     worker, poller = Worker(config, api, CountingBackend(config)), Poller(poll_config, api)
@@ -681,26 +685,47 @@ def test_spool_paging_reaches_new_job_and_report_after_1000_old_files(setup):
     worker.state.observe(31, request(api.rows[31])[1], job)
     worker.state.set(job['job_id'], 'SUCCEEDED')
     payload = record(config, worker.state.get(job['job_id']))
+    old_reports = {31: payload}
     for number in range(1000, 2001):
         api.rows[number] = {'title': 'not a job', 'number': number}
         atomic_json(spool / 'inbox' / f'{number}.json', {'issue_number': number})
-        atomic_json(spool / 'outbox' / f'{number}.json', {**payload, 'issue_number': number})
-    # 1001件目の有効依頼は辞書順で最後。古い履歴は削除しない。
+        old_reports[number] = {**payload, 'issue_number': number, 'job_id': f'old_{number}'}
+        atomic_json(spool / 'outbox' / f'{number}.json', old_reports[number])
+    # 有効依頼はページ上限より後ろ。古い履歴は削除しない。
     api.add({**job, 'job_id': 'health_new'}, number=3000)
     approve(config, api, number=3000)
     atomic_json(spool / 'inbox/3000.json', {'issue_number': 3000})
+    for old in old_reports.values():
+        marker, _ = comment(old)
+        poller.state.meta('report:' + digest(marker), json.dumps({'revision': digest(old)}))
+
+    if lose_runtime:
+        def stop_mid_page(root, path, limit):
+            if path.name == "1050.json":
+                raise KeyboardInterrupt
+            return spool_json(root, path, limit)
+
+        for role, component, cursor_key in (("worker", worker, "inbox_cursor"), ("poller", poller, "outbox_cursor")):
+            health = tmp_path / f"{role}-health.json"
+            with monkeypatch.context() as patch:
+                patch.setattr(f"nas_agent.{role}.spool_json", stop_mid_page)
+                with pytest.raises(KeyboardInterrupt):
+                    run_cycle(component, health)
+            assert read_cycle_health(health)["spool_cursors"][cursor_key] == "1050.json"
+            health.unlink()
+            component.state.db.close()
+        backend = worker.backend
+        assert not backend.calls and not api.comments
+        worker, poller = Worker(config, api, backend), Poller(poll_config, api)
+        assert worker.spool_cursors == poller.spool_cursors == {}
+
     worker.cycle()
+    assert not worker.backend.calls
     worker.cycle()
     assert len(worker.backend.calls) == 1
     assert worker.state.get('health_new')['status'] == 'SUCCEEDED'
-    # 過去の終端報告1000件も処理済みのまま残し、新規報告へ進む。
-    from nas_agent.report import comment
-    from nas_agent.schema import digest
-    for number in range(1000, 2001):
-        old = {**payload, 'issue_number': number}
-        marker, _ = comment(old)
-        poller.state.meta('report:' + digest(marker), json.dumps({'revision': digest(old)}))
     poller.cycle()
+    assert not api.comments
     poller.cycle()
     assert any('health_new' in row['body'] for row in api.comments)
     assert (spool / 'outbox/1000.json').is_file()
@@ -747,3 +772,86 @@ def test_admin_cli_approval_does_not_use_worker_config_or_state(setup, monkeypat
     assert request_hash in private_json(policy)['approved_requests']
     assert request_hash in capsys.readouterr().out
     assert (policy.parent / '.approval.lock').exists()
+
+
+@pytest.mark.parametrize("scenario", ["empty", "waiting", "reported", "outside_window"])
+def test_idle_cycles_do_not_start_persistent_transactions(setup, tmp_path, monkeypatch, scenario):
+    from nas_agent.__main__ import read_cycle_health, run_cycle
+
+    config, poll_config, api, job, policy_path = setup
+    if scenario == "outside_window":
+        from datetime import datetime, timezone
+
+        job.update(job_type="issue16_acceptance", input_id="fixture")
+        api.add(job)
+        policy = private_json(policy_path)
+        policy.update(allow_build=True, execution_window_jst={"start": "00:00", "end": "01:00"},
+                      inputs={"fixture": {"root": str(tmp_path / "fixture"), "manifest_sha256": "d" * 64,
+                                          "raceday": job["raceday"]}})
+        atomic_json(policy_path, policy, mode=0o600)
+        monkeypatch.setattr("nas_agent.worker.utcnow", lambda: datetime(2026, 11, 25, 3, tzinfo=timezone.utc))
+        approve(config, api)
+    elif scenario == "empty":
+        api.rows.clear()
+    elif scenario == "reported":
+        approve(config, api)
+    backend = CountingBackend(config)
+    poller, worker = Poller(poll_config, api), Worker(config, api, backend)
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    poll_health = runtime / "poll-health.json"
+    work_health = runtime / "work-health.json"
+    for _ in range(2):
+        run_cycle(poller, poll_health)
+        run_cycle(worker, work_health)
+
+    previous = worker.state.get(job["job_id"])
+    if scenario == "outside_window":
+        assert (previous["status"], previous["error_code"]) == ("QUEUED", "OUTSIDE_APPROVED_WINDOW")
+
+    def spool_versions():
+        root = Path(config["spool_dir"])
+        return {path: (info.st_ino, info.st_mtime_ns) for path in root.glob("*/*.json")
+                for info in [path.stat()]}
+
+    prior_spool = spool_versions()
+    poll_sql, worker_sql = [], []
+    poller.state.db.set_trace_callback(poll_sql.append)
+    worker.state.db.set_trace_callback(worker_sql.append)
+    print(f"MEASURE_START {scenario}", flush=True)
+    for _ in range(5):
+        run_cycle(poller, poll_health)
+        run_cycle(worker, work_health)
+    print(f"MEASURE_END {scenario}", flush=True)
+    transactions = [[sql for sql in trace if sql.strip().upper().startswith(("BEGIN", "COMMIT"))]
+                    for trace in (poll_sql, worker_sql)]
+    print(f"{scenario}: poller={transactions[0].count('COMMIT')}, worker={transactions[1].count('COMMIT')}")
+    assert transactions == [[], []]
+    assert spool_versions() == prior_spool
+    assert worker.state.get(job["job_id"]) == previous
+    assert len(backend.calls) == int(scenario == "reported")
+    assert len(api.comments) == int(scenario != "empty")
+    assert read_cycle_health(poll_health)["last_poll_at"] == poller.last_poll_at
+    assert read_cycle_health(work_health)["last_error"] == ""
+
+
+def test_poller_refreshes_missing_changed_or_invalid_hint(setup):
+    config, poll_config, api, job, _ = setup
+    poller = Poller(poll_config, api)
+    hint = Path(config["spool_dir"]) / "inbox/31.json"
+    poller.cycle()
+    original = json.loads(hint.read_text())
+    assert original["request_hash"] == request(api.rows[31])[1]
+
+    hint.unlink()
+    poller.cycle()
+    assert json.loads(hint.read_text()) == original
+
+    api.rows[31]["body"] = json.dumps({**job, "raceday": "20260810"})
+    poller.cycle()
+    updated = json.loads(hint.read_text())
+    assert updated["request_hash"] == request(api.rows[31])[1] != original["request_hash"]
+
+    hint.write_text("{")
+    poller.cycle()
+    assert json.loads(hint.read_text()) == updated
