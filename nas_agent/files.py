@@ -93,14 +93,14 @@ def spool_json(root, path, limit):
     return json.loads(data.decode("utf-8"))
 
 
-def spool_page(root, state, key, limit=1000):
-    """履歴を残し、永続cursorの次から一巡する。失敗したファイルにも次回を独占させない。"""
+def spool_page(root, cursors, key, limit=1000):
+    """プロセス内の走査位置から一巡する。処理失敗時も次回は次のファイルから始める。"""
     paths = sorted(Path(root).glob("*.json"))
-    cursor = state.meta(key) or ""
+    cursor = cursors.get(key, "")
     following = [path for path in paths if path.name > cursor]
     preceding = [path for path in paths if path.name <= cursor]
     for path in (following + preceding)[:limit]:
-        state.meta(key, path.name)
+        cursors[key] = path.name
         yield path
 
 

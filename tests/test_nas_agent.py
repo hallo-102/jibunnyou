@@ -747,3 +747,40 @@ def test_admin_cli_approval_does_not_use_worker_config_or_state(setup, monkeypat
     assert request_hash in private_json(policy)['approved_requests']
     assert request_hash in capsys.readouterr().out
     assert (policy.parent / '.approval.lock').exists()
+
+
+@pytest.mark.parametrize("scenario", ["empty", "waiting", "reported"])
+def test_idle_cycles_do_not_start_persistent_transactions(setup, tmp_path, scenario):
+    from nas_agent.__main__ import read_cycle_health, run_cycle
+
+    config, poll_config, api, job, _ = setup
+    if scenario == "empty":
+        api.rows.clear()
+    elif scenario == "reported":
+        approve(config, api)
+    backend = CountingBackend(config)
+    poller, worker = Poller(poll_config, api), Worker(config, api, backend)
+    poll_health = tmp_path / "poll-health.json"
+    work_health = tmp_path / "work-health.json"
+    for _ in range(2):
+        run_cycle(poller, poll_health)
+        run_cycle(worker, work_health)
+
+    previous = worker.state.get(job["job_id"])
+    poll_sql, worker_sql = [], []
+    poller.state.db.set_trace_callback(poll_sql.append)
+    worker.state.db.set_trace_callback(worker_sql.append)
+    print(f"MEASURE_START {scenario}", flush=True)
+    for _ in range(5):
+        run_cycle(poller, poll_health)
+        run_cycle(worker, work_health)
+    print(f"MEASURE_END {scenario}", flush=True)
+    transactions = [[sql for sql in trace if sql.strip().upper().startswith(("BEGIN", "COMMIT"))]
+                    for trace in (poll_sql, worker_sql)]
+    print(f"{scenario}: poller={transactions[0].count('COMMIT')}, worker={transactions[1].count('COMMIT')}")
+    assert transactions == [[], []]
+    assert worker.state.get(job["job_id"]) == previous
+    assert len(backend.calls) == int(scenario == "reported")
+    assert len(api.comments) == int(scenario != "empty")
+    assert read_cycle_health(poll_health)["last_poll_at"] == poller.last_poll_at
+    assert read_cycle_health(work_health)["last_error"] == ""

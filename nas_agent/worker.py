@@ -39,6 +39,7 @@ class Worker:
         self.config, self.github, self.backend = config, github, backend
         self.state = State(Path(config["state_dir"]) / "worker.sqlite")
         self.spool = Path(config["spool_dir"])
+        self.spool_cursors = {}
         self.stop_requested = lambda: False
 
     def publish(self, row):
@@ -234,7 +235,7 @@ class Worker:
             inbox = self.spool / "inbox"
             if not inbox.exists():
                 return
-            for path in spool_page(inbox, self.state, "inbox_cursor"):
+            for path in spool_page(inbox, self.spool_cursors, "inbox_cursor"):
                 policy = load_policy(self.config["policy_file"])
                 if not path.stem.isdigit() or path.is_symlink():
                     continue

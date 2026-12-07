@@ -1,4 +1,4 @@
-"""workerだけが所有するSQLite台帳。実行と報告の再送を分離する。"""
+"""pollerとworkerの役割別SQLite台帳。実行と報告の再送を分離する。"""
 from __future__ import annotations
 
 import json
@@ -56,7 +56,8 @@ class State:
     def observe(self, number, request_hash, job, *, initially_edited=False):
         seen = self.db.execute("SELECT * FROM issues WHERE number=?", (number,)).fetchone()
         edited = bool((seen and (seen["edited"] or seen["request_hash"] != request_hash)) or (not seen and initially_edited))
-        self.db.execute("INSERT OR REPLACE INTO issues VALUES(?,?,?)", (number, request_hash, int(edited)))
+        if not seen or seen["request_hash"] != request_hash or seen["edited"] != int(edited):
+            self.db.execute("INSERT OR REPLACE INTO issues VALUES(?,?,?)", (number, request_hash, int(edited)))
         old = self.get(job["job_id"])
         if old and old["issue_number"] != number:
             self.db.commit()
@@ -74,14 +75,19 @@ class State:
         return self.get(job["job_id"])
 
     def set(self, job_id, status, *, error=None, result=None, finalization=None):
-        now = utcnow().isoformat()
         before = self.get(job_id)
+        encoded_result = canonical(result or {})
+        # 同じ待機状態を再確認しても、履歴やheartbeatを更新しない。
+        if (status in {"QUEUED", "WAIT_APPROVAL"} and finalization is None
+                and (status, error, encoded_result) == (before["status"], before["error_code"], before["result"])):
+            return before
+        now = utcnow().isoformat()
         # 終端・履歴・復旧バリアは、電源断時にも全部保存または全部rollbackとなる。
         with self.db:
             if before["status"] != status or before["error_code"] != error:
                 self.db.execute("INSERT INTO events VALUES(?,?,?,?,?)", (job_id, before["request_hash"], status, now, error))
             self.db.execute("UPDATE jobs SET status=?,error_code=?,heartbeat_at=?,started_at=CASE WHEN ?='RUNNING' THEN COALESCE(started_at,?) ELSE started_at END,finished_at=CASE WHEN ? IN ('SUCCEEDED','FAILED','CANCELLED','INTERRUPTED') THEN ? ELSE finished_at END,result=? WHERE job_id=?",
-                            (status, error, now, status, now, status, now, canonical(result or {}), job_id))
+                            (status, error, now, status, now, status, now, encoded_result, job_id))
             if finalization is not None:
                 self.db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)",
                                 ("finalization:" + job_id, canonical(finalization)))
@@ -92,11 +98,14 @@ class State:
         return self.get(job_id)
 
     def meta(self, key, value=None):
-        if value is not None:
-            self.db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (key, str(value)))
-            self.db.commit()
         row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
-        return row[0] if row else None
+        current = row[0] if row else None
+        if value is None or str(value) == current:
+            return current
+        value = str(value)
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (key, value))
+        return value
 
     def recover(self):
         rows = self.db.execute("SELECT * FROM jobs WHERE status='RUNNING'").fetchall()

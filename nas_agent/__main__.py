@@ -53,6 +53,45 @@ def admin_approve(config, github, number, expected=None):
     return {"approved_request_hash": request_hash, "job_id": job["job_id"]}
 
 
+def cycle_health_path(config, role):
+    return Path("/run") / f"nas-agent-{role}" / f'{config["instance_id"]}-health.json'
+
+
+def read_cycle_health(path):
+    try:
+        health = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return health if isinstance(health, dict) else {}
+
+
+def write_cycle_health(component, path, last_error):
+    if not path.parent.is_dir():
+        return  # systemdのRuntimeDirectoryがない手動実行では、周期診断を保存しない。
+    previous = read_cycle_health(path)
+    health = {"last_poll_at": getattr(component, "last_poll_at", None) or previous.get("last_poll_at"),
+              "last_error": previous.get("last_error") if last_error is None else last_error,
+              "spool_cursors": component.spool_cursors}
+    if health != previous:
+        try:
+            atomic_json(path, health, mode=0o600)
+        except (OSError, Rejected):
+            print('{"error_code":"CYCLE_HEALTH_WRITE_FAILED"}', file=sys.stderr)
+
+
+def run_cycle(component, health_path):
+    last_error = None
+    try:
+        component.cycle()
+        last_error = ""
+    except Unavailable as exc:
+        last_error = exc.code
+        component.state.meta("retry_at", exc.retry_at)
+        raise
+    finally:
+        write_cycle_health(component, health_path, last_error)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["poll", "worker", "inspect", "approve", "status", "verify-github", "ack-interrupted", "export-smoke"])
@@ -101,7 +140,8 @@ def main():
             if failure:
                 row["github_failure"] = json.loads(failure)
         report_failure = state.meta("last_report_failure")
-        print(json.dumps({"jobs": rows, "last_poll_at": state.meta("last_poll_at"), "last_error": state.meta("last_error"),
+        health = read_cycle_health(cycle_health_path(config, role))
+        print(json.dumps({"jobs": rows, "last_poll_at": health.get("last_poll_at"), "last_error": health.get("last_error"),
                           "last_rejection": state.meta("last_rejection"), "recovery_required": state.meta("recovery_required"),
                           "last_report_failure": json.loads(report_failure) if report_failure else None}, ensure_ascii=False))
         return
@@ -133,13 +173,14 @@ def main():
     component = Poller(config, github) if role == "poller" else Worker(config, github, backend)
     if role == "worker":
         component.stop_requested = lambda: stopped[0]
+    health_path = cycle_health_path(config, role)
+    saved_cursors = read_cycle_health(health_path).get("spool_cursors", {})
+    if isinstance(saved_cursors, dict):
+        component.spool_cursors.update({key: name for key, name in saved_cursors.items() if isinstance(name, str)})
     while not stopped[0]:
         try:
-            component.cycle()
-            component.state.meta("last_error", "")
+            run_cycle(component, health_path)
         except Unavailable as exc:
-            component.state.meta("last_error", exc.code)
-            component.state.meta("retry_at", exc.retry_at)
             if not args.serve:
                 raise
             print(json.dumps(exc.diagnostic(role + "_cycle")), file=sys.stderr)
