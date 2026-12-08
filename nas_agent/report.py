@@ -8,6 +8,9 @@ from .schema import STATES, utcnow
 SUMMARY = {"architecture", "python_version", "acceptance", "protected_unchanged", "ready_verified", "input_match",
            "windows_comparison", "arm64_verified", "races", "horses", "excluded_races", "changed_horses", "top5_changed_races", "tickets_changed_races", "fixed_tickets_changed_races"}
 WORDS = {"aarch64", "arm64", "AMD64", "x86_64", "unknown", "PASS", "PARTIAL", "NOT_AVAILABLE", "MATCH", "MISMATCH"}
+HEALTH_LIMITS = {"cpu_logical_count": (1, 65536), "cpu_load_1m_milli": (0, 1_000_000_000),
+                 "memory_total_bytes": (1, 2**63 - 1), "memory_available_bytes": (0, 2**63 - 1),
+                 "disk_total_bytes": (1, 2**63 - 1), "disk_free_bytes": (0, 2**63 - 1)}
 
 
 def audit_summary(source):
@@ -53,9 +56,14 @@ def standard_summary(source):
     return summary
 
 
-def public_result(result, *, audit=False):
+def public_result(result, *, audit=False, health=False):
     source = result.get("summary", {})
     summary = audit_summary(source) if audit else standard_summary(source)
+    if health:
+        for key, (minimum, maximum) in HEALTH_LIMITS.items():
+            value = source.get(key)
+            if type(value) is int and minimum <= value <= maximum:
+                summary[key] = value
     artifacts = {key: value for key, value in result.get("artifacts_sha256", {}).items()
                  if re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", key) and isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)}
     return {"summary": summary, "artifacts_sha256": artifacts, "drive": {"mode": "dry-run", "reference": None}}
@@ -70,7 +78,7 @@ def record(config, row, *, include_pending=False):
             "status": row["status"], "started_at": row["started_at"], "finished_at": row["finished_at"],
             "heartbeat_at": row["heartbeat_at"], "error_code": row["error_code"],
             "state_history": row.get("history", []),
-            **public_result(result, audit=job["job_type"] == "full_feature_audit")}
+            **public_result(result, audit=job["job_type"] == "full_feature_audit", health=job["job_type"] == "healthcheck")}
 
 
 def comment(payload):

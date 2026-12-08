@@ -12,6 +12,17 @@ GitHub Issueを受付として、NAS自身がHTTPS outboundで取得・結果報
 
 実機向けBASEは `/volume1/keiba_nas_agent`。UGOS本体のGit/pip導入に依存せず、[専用領域の依存方式](../docs/nas_agent/dependencies.md)と[実機事前確認](../docs/nas_agent/preflight.md)を使う。初回healthcheckは標準Pythonと専用Gitだけで行い、venv・候補Docker build・サービス登録は後の別承認へ分ける。
 
+承認済みの `healthcheck` は、従来のアーキテクチャとPython版に加え、取得できた次の数値をGitHubの状態コメントへ返します。
+
+| フィールド | 値 |
+|---|---|
+| `cpu_logical_count` | 論理CPU数 |
+| `cpu_load_1m_milli` | 1分ロードアベレージの1,000倍 |
+| `memory_total_bytes`、`memory_available_bytes` | Linuxカーネルが報告する総メモリと利用可能メモリ |
+| `disk_total_bytes`、`disk_free_bytes` | 登録済みworker状態領域のファイルシステム容量と空き容量 |
+
+取得できなかった項目は結果から省略します。観測はジョブ実行時に限り、定期ポーリングとは独立しています。容量の測定対象は状態領域のファイルシステムです。ディスクの休止判定や、Dockerコンテナの確認は別の調査として扱います。
+
 ## 特徴量監査ジョブ（Issue #27）
 
 1. [ジョブ例](examples/full_feature_audit.job.json)のJSONを本文全体に貼り、タイトルを `[NAS-JOB] full_feature_audit_20260809_01` とするIssueを作る。再実行時は新しいジョブIDと有効期限を使う。

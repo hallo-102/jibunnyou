@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import signal
 import subprocess
 import sys
@@ -19,6 +20,46 @@ from .files import atomic_json, beneath, isolated, spool_json
 from .schema import AUDIT_SHA, COMPARISON_SHA, REPOSITORY, Rejected
 
 AGENT_CODE = Path(__file__).resolve().parents[1]
+
+
+def health_summary(state_dir):
+    architecture = platform.machine()
+    if architecture not in {"aarch64", "arm64", "AMD64", "x86_64"}:
+        architecture = "unknown"
+    summary = {"architecture": architecture, "python_version": platform.python_version()}
+    if (cpu_count := os.cpu_count()) is not None:
+        summary["cpu_logical_count"] = cpu_count
+    if hasattr(os, "getloadavg"):
+        try:
+            summary["cpu_load_1m_milli"] = round(os.getloadavg()[0] * 1000)
+        except (OSError, ValueError, OverflowError):
+            pass
+
+    # Linuxカーネルの集計値だけを読み、子プロセスや追加の権限を使わない。
+    values = {}
+    try:
+        with Path("/proc/meminfo").open(encoding="ascii") as meminfo:
+            for line in meminfo.read(8192).splitlines():
+                name, _, value = line.partition(":")
+                if name in {"MemTotal", "MemAvailable"} and (parts := value.split()) and len(parts) == 2:
+                    if parts[0].isascii() and parts[0].isdecimal() and len(parts[0]) <= 16 and parts[1] == "kB":
+                        values[name] = int(parts[0]) * 1024
+    except (OSError, UnicodeError):
+        pass
+    if "MemTotal" in values:
+        total = values["MemTotal"]
+        summary["memory_total_bytes"] = total
+        if 0 <= values.get("MemAvailable", -1) <= total:
+            summary["memory_available_bytes"] = values["MemAvailable"]
+
+    # 登録済み状態ディレクトリのボリュームだけを、承認されたhealthcheckの実行中に確認する。
+    try:
+        usage = shutil.disk_usage(state_dir)
+    except OSError:
+        pass
+    else:
+        summary.update(disk_total_bytes=usage.total, disk_free_bytes=usage.free)
+    return summary
 
 
 def clean_environment(home):
@@ -127,10 +168,7 @@ class Backend:
     def run(self, job, policy, control):
         control()
         if job["job_type"] == "healthcheck":
-            architecture = platform.machine()
-            if architecture not in {"aarch64", "arm64", "AMD64", "x86_64"}:
-                architecture = "unknown"
-            return {"summary": {"architecture": architecture, "python_version": platform.python_version()}, "artifacts_sha256": {}}
+            return {"summary": health_summary(self.config["state_dir"]), "artifacts_sha256": {}}
         if job["job_type"] == "prepare_fixture":
             if job["commit_sha"] != self.config["agent_commit"]:
                 raise Rejected("FIXTURE_AGENT_COMMIT_MISMATCH")
