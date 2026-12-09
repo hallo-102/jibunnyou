@@ -1,1 +1,229 @@
-IyEvdXNyL2Jpbi9lbnYgYmFzaApzZXQgLUVldW8gcGlwZWZhaWwKdW1hc2sgMDc3CgojIOWvvuixoeOCs+ODn+ODg+ODiOOBqOWun+apn+OCteODvOODk+OCueWQjeOCkuWbuuWumuOBmeOCi+OAggpiYXNlPS92b2x1bWUxL2tlaWJhX25hc19hZ2VudApjb2RlPSRiYXNlL2NvZGUKb2xkPTRmMjU5MDY2OGU4ZDM4YjBmZTU4NzJmMTVjOTNkOTZjMzFjZjNjNWYKbmV3PTBhZGMwZjJmNzRhOGNiOWRkOTYwZDVlM2RmYWVlZGIwZWQ4OThmNzkKYnJhbmNoPWNvZGV4L25hcy1waGFzZTUtaGVhbHRoLXJldmlldwpyZXBvPWh0dHBzOi8vZ2l0aHViLmNvbS9oYWxsby0xMDIvamlidW5ueW91LmdpdApwb2xsZXI9bmFzLWFnZW50LWhlYWx0aC1wb2xsZXIuc2VydmljZQp3b3JrZXI9bmFzLWFnZW50LWhlYWx0aC13b3JrZXIuc2VydmljZQptb2RlPSR7MTotfQoKZGllKCkgeyBwcmludGYgJyVzXG4nICIkKiIgPiYyOyBleGl0IDE7IH0KZygpICgKICAgICMg44OQ44OD44Kv44Ki44OD44OX44Gv56eB5pyJ44Gu44G+44G+44CBR2l044Gu5paw6KaP44Kq44OW44K444Kn44Kv44OI44KS44K144O844OT44K544GL44KJ6Kqt44KB44KL44KI44GG44Gr44GZ44KL44CCCiAgICB1bWFzayAwMjIKICAgIGdpdCAtYyAic2FmZS5kaXJlY3Rvcnk9JGNvZGUiIC1jIGNvcmUuaG9va3NQYXRoPS9kZXYvbnVsbCAtQyAiJGNvZGUiICIkQCIKKQoKW1sgJEVVSUQgPT0gMCBdXSB8fCBkaWUgJ1J1biBsb2NhbGx5IGFzIHRoZSBleGlzdGluZyBOQVMgYWRtaW5pc3RyYXRvci4nCltbICRtb2RlID09IHByZWZsaWdodCB8fCAkbW9kZSA9PSBkZXBsb3kgfHwgJG1vZGUgPT0gcm9sbGJhY2sgXV0gfHwgZGllICdVc2FnZTogbmFzLXBoYXNlNS1yZWxlYXNlLnNoIHByZWZsaWdodCB8IGRlcGxveSA8YXBwcm92ZWQgU0hBPiB8IHJvbGxiYWNrIDxiYWNrdXAgZGlyZWN0b3J5PicKW1sgJChyZWFscGF0aCAiJGJhc2UiKSA9PSAiJGJhc2UiICYmICQocmVhbHBhdGggIiRjb2RlIikgPT0gIiRjb2RlIiBdXSB8fCBkaWUgJ1VuZXhwZWN0ZWQgaW5zdGFsbGF0aW9uIHBhdGguJwpbWyAteiAkKGcgc3RhdHVzIC0tcG9yY2VsYWluIC0tdW50cmFja2VkLWZpbGVzPWFsbCkgXV0gfHwgZGllICdMaXZlIEdpdCB0cmVlIGlzIGRpcnR5LicKCmZyb209JG9sZAp0bz0kbmV3CmlmIFtbICRtb2RlID09IHJvbGxiYWNrIF1dOyB0aGVuCiAgICBmcm9tPSRuZXcKICAgIHRvPSRvbGQKICAgIGJhY2t1cD0kKHJlYWxwYXRoIC0tICIkezI6P1NwZWNpZnkgdGhlIGJhY2t1cCBwYXRofSIpCiAgICBbWyAkYmFja3VwID09ICIkYmFzZS9iYWNrdXBzL3BoYXNlNS0iKiAmJiAkKGRpcm5hbWUgIiRiYWNrdXAiKSA9PSAiJGJhc2UvYmFja3VwcyIgXV0gfHwgZGllICdVbmV4cGVjdGVkIGJhY2t1cCBkaXJlY3RvcnkuJwogICAgW1sgJCg8IiRiYWNrdXAvb2xkLXNoYSIpID09ICIkb2xkIiAmJiAkKDwiJGJhY2t1cC9uZXctc2hhIikgPT0gIiRuZXciIF1dIHx8IGRpZSAnQmFja3VwIGNvbW1pdCByZWNvcmQgbWlzbWF0Y2guJwogICAgZm9yIHJlbCBpbiBuYXNfYWdlbnQvUkVBRE1FLm1kIG5hc19hZ2VudC9iYWNrZW5kLnB5IG5hc19hZ2VudC9yZXBvcnQucHkgdGVzdHMvdGVzdF9uYXNfYWdlbnQucHk7IGRvCiAgICAgICAgcmVmZXJlbmNlPSRiYWNrdXAvY29kZS1tZXRhZGF0YS8kcmVsCiAgICAgICAgW1sgLWYgJHJlZmVyZW5jZSAmJiAhIC1MICRyZWZlcmVuY2UgXV0gfHwgZGllICJNaXNzaW5nIHJvbGxiYWNrIGZpbGUgbWV0YWRhdGE6ICRyZWwiCiAgICBkb25lCmZpCltbICQoZyByZXYtcGFyc2UgSEVBRCkgPT0gIiRmcm9tIiBdXSB8fCBkaWUgJ1VuZXhwZWN0ZWQgaW5zdGFsbGF0aW9uIEhFQUQuJwppZiBbWyAkbW9kZSAhPSByb2xsYmFjayBdXTsgdGhlbgogICAgc3lzdGVtY3RsIGlzLWFjdGl2ZSAtLXF1aWV0ICIkcG9sbGVyIgogICAgc3lzdGVtY3RsIGlzLWFjdGl2ZSAtLXF1aWV0ICIkd29ya2VyIgpmaQoKIyDlrp/mqZ/oqK3lrprjga7jg5HjgrnjgpLkvb/jgYTjgIHjgrXjg7zjg5Pjgrnjga5hZ2VudF9jb21taXTjgajmib/oqo3muIjjgb9TSEHjgpLlgZzmraLliY3jgavnorroqo3jgZnjgovjgIIKbGF5b3V0PSQocHl0aG9uMyAtICIkYmFzZSIgIiRmcm9tIiAiJHRvIiAiJG1vZGUiIDw8J1BZJwppbXBvcnQganNvbgpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKaW1wb3J0IHN5cwoKYmFzZSwgc291cmNlLCB0YXJnZXQsIG1vZGUgPSBQYXRoKHN5cy5hcmd2WzFdKSwgKnN5cy5hcmd2WzI6XQpkZWYgaXRlbShwYXRoLCAqLCBkaXJlY3Rvcnk9RmFsc2UpOgogICAgcGF0aCA9IFBhdGgocGF0aCkKICAgIGlmIG5vdCBwYXRoLmlzX2Fic29sdXRlKCkgb3IgcGF0aC5yZXNvbHZlKHN0cmljdD1UcnVlKSAhPSBwYXRoIG9yIG5vdCBwYXRoLmlzX3JlbGF0aXZlX3RvKGJhc2UpOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlVuZXhwZWN0ZWQgbGl2ZSBjb25maWd1cmF0aW9uIHBhdGgiKQogICAgaWYgKG5vdCBwYXRoLmlzX2RpcigpIGlmIGRpcmVjdG9yeSBlbHNlIG5vdCBwYXRoLmlzX2ZpbGUoKSkgb3IgIlxuIiBpbiBzdHIocGF0aCk6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiVW5leHBlY3RlZCBsaXZlIGNvbmZpZ3VyYXRpb24gaXRlbSIpCiAgICByZXR1cm4gcGF0aApjb25maWdzID0gW2pzb24ubG9hZHMoaXRlbShiYXNlIC8gImNvbmZpZyIgLyBmIntyb2xlfS5qc29uIikucmVhZF90ZXh0KCkpIGZvciByb2xlIGluICgicG9sbGVyIiwgIndvcmtlciIpXQppZiBhbnkoY29uZmlnWyJhZ2VudF9jb21taXQiXSAhPSBzb3VyY2UgZm9yIGNvbmZpZyBpbiBjb25maWdzKToKICAgIHJhaXNlIFN5c3RlbUV4aXQoInBvbGxlci93b3JrZXIgYWdlbnRfY29tbWl0IGRvZXMgbm90IG1hdGNoIEhFQUQiKQpwb2xpY3kgPSBpdGVtKGNvbmZpZ3NbMV1bInBvbGljeV9maWxlIl0pCmlmIG1vZGUgIT0gInJvbGxiYWNrIiBhbmQgdGFyZ2V0IG5vdCBpbiBqc29uLmxvYWRzKHBvbGljeS5yZWFkX3RleHQoKSlbImFwcHJvdmVkX2NvbW1pdHMiXToKICAgIHJhaXNlIFN5c3RlbUV4aXQoIlJlZ2lzdGVyIHRoZSByZXZpZXdlZCBuZXcgU0hBIGluIGFwcHJvdmVkX2NvbW1pdHMgdGhyb3VnaCB0aGUgZXhpc3RpbmcgYWRtaW4gcHJvY2VzcyBmaXJzdCIpCnNwb29scyA9IFtpdGVtKGNvbmZpZ1sic3Bvb2xfZGlyIl0sIGRpcmVjdG9yeT1UcnVlKSBmb3IgY29uZmlnIGluIGNvbmZpZ3NdCmlmIHNwb29sc1swXSAhPSBzcG9vbHNbMV06CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJQb2xsZXIgYW5kIHdvcmtlciBzcG9vbCBwYXRocyBkaWZmZXIiKQpmb3IgY29uZmlnIGluIGNvbmZpZ3M6CiAgICBwcmludChpdGVtKGNvbmZpZ1sic3RhdGVfZGlyIl0sIGRpcmVjdG9yeT1UcnVlKSkKcHJpbnQoc3Bvb2xzWzBdKQpwcmludChwb2xpY3kpClBZCikKbWFwZmlsZSAtdCBwYXRocyA8PDwgIiRsYXlvdXQiCltbICR7I3BhdGhzW0BdfSA9PSA0IF1dIHx8IGRpZSAnSW5jb21wbGV0ZSBsaXZlIHBhdGggdmFsaWRhdGlvbi4nCnBvbGxfc3RhdGU9JHtwYXRoc1swXX0Kd29ya19zdGF0ZT0ke3BhdGhzWzFdfQpzcG9vbD0ke3BhdGhzWzJdfQpwb2xpY3k9JHtwYXRoc1szXX0KCmlmIFtbICRtb2RlICE9IHJvbGxiYWNrIF1dOyB0aGVuCiAgICAjIOiqreOBv+WPluOBo+OBn+WPgueFp+OBqOOCs+ODn+ODg+ODiOimquOAgeWFqOODleOCoeOCpOODq+OBruODkOOCpOODiOWIl+OCkueFp+WQiOOBmeOCi+OAggogICAgZyBmZXRjaCAtLW5vLXRhZ3MgIiRyZXBvIiAicmVmcy9oZWFkcy8kYnJhbmNoIgogICAgW1sgJChnIHJldi1wYXJzZSBGRVRDSF9IRUFEKSA9PSAiJG5ldyIgJiYgJChnIHJldi1wYXJzZSAiJG5ld14iKSA9PSAiJG9sZCIgXV0gfHwgZGllICdSZXZpZXcgYnJhbmNoIGNvbW1pdCBtaXNtYXRjaC4nCiAgICBleHBlY3RlZF9wYXRocz0kJ25hc19hZ2VudC9SRUFETUUubWRcbm5hc19hZ2VudC9iYWNrZW5kLnB5XG5uYXNfYWdlbnQvcmVwb3J0LnB5XG50ZXN0cy90ZXN0X3BoYXNlNV9oZWFsdGgucHknCiAgICBbWyAkKGcgZGlmZi10cmVlIC0tbm8tY29tbWl0LWlkIC0tbmFtZS1vbmx5IC1yICIkbmV3IikgPT0gIiRleHBlY3RlZF9wYXRocyIgXV0gfHwgZGllICdVbmV4cGVjdGVkIHJldmlldyBjaGFuZ2UgcGF0aHMuJwogICAgd2hpbGUgcmVhZCAtciBleHBlY3RlZCBmaWxlOyBkbwogICAgICAgIGFjdHVhbD0kKGcgc2hvdyAiJG5ldzokZmlsZSIgfCBzaGEyNTZzdW0pCiAgICAgICAgW1sgJHthY3R1YWwlJSAqfSA9PSAiJGV4cGVjdGVkIiBdXSB8fCBkaWUgIlNIQS0yNTYgbWlzbWF0Y2g6ICRmaWxlIgogICAgZG9uZSA8PCdTVU1TJwowN2MxZDc1NWQxZTZhNWRlNDI3ZjEyNzJhMmE5OTYzNzA3NWNhMjc2ZTM5NzFiODMwMDE4ZGI1ODUxMjJkY2IyIG5hc19hZ2VudC9iYWNrZW5kLnB5CmQzNzg4OWQ4M2VhNDRiOGM3MTVjMzVhYWQyZTYyY2JkZDQwY2E3MTY3YTM5OWU5ZWM3NjM4N2EzYTEyOTYxZjYgbmFzX2FnZW50L3JlcG9ydC5weQowZTQ3NWY4M2ZkNDM0YzQ3MDE5ODc0ZDY2NmZkMWZkNzIwZGQ3ZWE5NGE4YmE1ZDE4MTVjMWJjNWQyZWU4YTE5IG5hc19hZ2VudC9SRUFETUUubWQKMDYwODU3N2M3YmMyMGM1M2JiOWFjYTQ0NmUwZDJkODJiMWRmZWU1NDM5ODgyZjMxMTdiZmZmMjUyNjMxNDAzYSB0ZXN0cy90ZXN0X3BoYXNlNV9oZWFsdGgucHkKU1VNUwpmaQoKaWRsZSgpIHsKICAgICMg56K65a6a5b6F44Gh44Gu5LuV5LqL44KC56i85YON5Lit44Go44GX44Gm5omx44GE44CB5Y+w5biz44Gv6Kqt44G/5Y+W44KK5bCC55So44Gn54Wn5Lya44GZ44KL44CCCiAgICBweXRob24zIC0gIiR3b3JrX3N0YXRlL3dvcmtlci5zcWxpdGUiIDw8J1BZJwppbXBvcnQgc3FsaXRlMwpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKaW1wb3J0IHN5cwp3aXRoIHNxbGl0ZTMuY29ubmVjdChQYXRoKHN5cy5hcmd2WzFdKS5hc191cmkoKSArICI/bW9kZT1ybyIsIHVyaT1UcnVlLCB0aW1lb3V0PTMpIGFzIGRiOgogICAgYWN0aXZlID0gZGIuZXhlY3V0ZSgiU0VMRUNUIENPVU5UKCopIEZST00gam9icyBXSEVSRSBzdGF0dXMgSU4gKCdSVU5OSU5HJywnUEVORElOR19GSU5BTElaQVRJT04nKSIpLmZldGNob25lKClbMF0KaWYgYWN0aXZlOgogICAgcmFpc2UgU3lzdGVtRXhpdChmIkFjdGl2ZSBvciBwZW5kaW5nLWZpbmFsaXphdGlvbiBqb2JzOiB7YWN0aXZlfSIpClBZCn0KaWRsZQppZiBbWyAkbW9kZSA9PSBwcmVmbGlnaHQgXV07IHRoZW4KICAgIHByaW50ZiAnUHJlZmxpZ2h0IE9LOiAlcyAtPiAlc1xuJyAiJGZyb20iICIkdG8iCiAgICBleGl0IDAKZmkKaWYgW1sgJG1vZGUgPT0gZGVwbG95ICYmICR7MjotfSAhPSAiJG5ldyIgXV07IHRoZW4KICAgIGRpZSAnU3VwcGx5IHRoZSBleGFjdCBjb21taXQgYWZ0ZXIgTGludXggcmVncmVzc2lvbiBhbmQgYWRtaW5pc3RyYXRvciBhcHByb3ZhbC4nCmZpCgpzZXRfcmV2aXNpb25zKCkgewogICAgIyDml6LlrZjoqK3lrprjga5hZ2VudF9jb21taXTjgaDjgZHjgpLmm7TmlrDjgZfjgIHmiYDmnInogIXjgajjg5Hjg7zjg5/jg4Pjgrfjg6fjg7PjgpLlvJXjgY3ntpnjgZDjgIIKICAgIHB5dGhvbjMgLSAiJGJhc2UvY29uZmlnIiAiJGZyb20iICIkdG8iICIkMSIgPDwnUFknCmltcG9ydCBqc29uCmltcG9ydCBvcwpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKaW1wb3J0IHN0YXQKaW1wb3J0IHN5cwppbXBvcnQgdGVtcGZpbGUKCmRpcmVjdG9yeSwgcHJldmlvdXMsIGNhbmRpZGF0ZSwgdGFyZ2V0ID0gUGF0aChzeXMuYXJndlsxXSksICpzeXMuYXJndlsyOl0KZm9yIHJvbGUgaW4gKCJwb2xsZXIiLCAid29ya2VyIik6CiAgICBwYXRoID0gZGlyZWN0b3J5IC8gZiJ7cm9sZX0uanNvbiIKICAgIGRhdGEgPSBqc29uLmxvYWRzKHBhdGgucmVhZF90ZXh0KGVuY29kaW5nPSJ1dGYtOCIpKQogICAgaWYgZGF0YVsiYWdlbnRfY29tbWl0Il0gbm90IGluIChwcmV2aW91cywgY2FuZGlkYXRlKToKICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJBbiB1bnJlbGF0ZWQgYWdlbnRfY29tbWl0IHdhcyBkZXRlY3RlZCIpCiAgICBpZiBkYXRhWyJhZ2VudF9jb21taXQiXSA9PSB0YXJnZXQ6CiAgICAgICAgY29udGludWUKICAgIGRhdGFbImFnZW50X2NvbW1pdCJdID0gdGFyZ2V0CiAgICBpbmZvID0gcGF0aC5zdGF0KCkKICAgIGZkLCB0ZW1wb3JhcnkgPSB0ZW1wZmlsZS5ta3N0ZW1wKHByZWZpeD0iLnBoYXNlNS0iLCBkaXI9ZGlyZWN0b3J5KQogICAgdHJ5OgogICAgICAgIHdpdGggb3MuZmRvcGVuKGZkLCAidyIsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIG91dHB1dDoKICAgICAgICAgICAgb3MuZmNob3duKG91dHB1dC5maWxlbm8oKSwgaW5mby5zdF91aWQsIGluZm8uc3RfZ2lkKQogICAgICAgICAgICBvcy5mY2htb2Qob3V0cHV0LmZpbGVubygpLCBzdGF0LlNfSU1PREUoaW5mby5zdF9tb2RlKSkKICAgICAgICAgICAganNvbi5kdW1wKGRhdGEsIG91dHB1dCwgZW5zdXJlX2FzY2lpPUZhbHNlLCBpbmRlbnQ9MikKICAgICAgICAgICAgb3V0cHV0LndyaXRlKCJcbiIpCiAgICAgICAgICAgIG91dHB1dC5mbHVzaCgpCiAgICAgICAgICAgIG9zLmZzeW5jKG91dHB1dC5maWxlbm8oKSkKICAgICAgICBvcy5yZXBsYWNlKHRlbXBvcmFyeSwgcGF0aCkKICAgIGZpbmFsbHk6CiAgICAgICAgUGF0aCh0ZW1wb3JhcnkpLnVubGluayhtaXNzaW5nX29rPVRydWUpClBZCn0KCnN0YXJ0X3NlcnZpY2VzKCkgewogICAgc3lzdGVtY3RsIHN0YXJ0ICIkcG9sbGVyIiAiJHdvcmtlciIgJiYKICAgICAgICBzeXN0ZW1jdGwgaXMtYWN0aXZlIC0tcXVpZXQgIiRwb2xsZXIiICYmCiAgICAgICAgc3lzdGVtY3RsIGlzLWFjdGl2ZSAtLXF1aWV0ICIkd29ya2VyIgp9CnJlc3RvcmVfY29kZV9tZXRhZGF0YSgpIHsKICAgIGxvY2FsIHJlbAogICAgZm9yIHJlbCBpbiBuYXNfYWdlbnQvUkVBRE1FLm1kIG5hc19hZ2VudC9iYWNrZW5kLnB5IG5hc19hZ2VudC9yZXBvcnQucHk7IGRvCiAgICAgICAgY2hvd24gLS1yZWZlcmVuY2U9IiRiYWNrdXAvY29kZS1tZXRhZGF0YS8kcmVsIiAiJGNvZGUvJHJlbCIgJiYKICAgICAgICAgICAgY2htb2QgLS1yZWZlcmVuY2U9IiRiYWNrdXAvY29kZS1tZXRhZGF0YS8kcmVsIiAiJGNvZGUvJHJlbCIgfHwgcmV0dXJuCiAgICBkb25lCiAgICBpZiBbWyAtZSAkY29kZS90ZXN0cy90ZXN0X3BoYXNlNV9oZWFsdGgucHkgXV07IHRoZW4KICAgICAgICBjaG93biAtLXJlZmVyZW5jZT0iJGJhY2t1cC9jb2RlLW1ldGFkYXRhL3Rlc3RzL3Rlc3RfbmFzX2FnZW50LnB5IiAiJGNvZGUvdGVzdHMvdGVzdF9waGFzZTVfaGVhbHRoLnB5IiAmJgogICAgICAgICAgICBjaG1vZCAtLXJlZmVyZW5jZT0iJGJhY2t1cC9jb2RlLW1ldGFkYXRhL3Rlc3RzL3Rlc3RfbmFzX2FnZW50LnB5IiAiJGNvZGUvdGVzdHMvdGVzdF9waGFzZTVfaGVhbHRoLnB5IiB8fCByZXR1cm4KICAgIGZpCn0KY2hhbmdlZD0wCmxvY2tlZD0wCnJlY292ZXIoKSB7CiAgICBsb2NhbCBmYWlsdXJlPSQ/CiAgICB0cmFwIC0gRVJSCiAgICBzZXQgK2UKICAgIGlmIFtbICRsb2NrZWQgPT0gMSBdXTsgdGhlbiBmbG9jayAtdSA5OyBmaQogICAgaWYgW1sgJGNoYW5nZWQgPT0gMSBdXTsgdGhlbgogICAgICAgIGlmICEgc3lzdGVtY3RsIHN0b3AgIiRwb2xsZXIiICIkd29ya2VyIiB8fCAhIGcgLWMgYWR2aWNlLmRldGFjaGVkSGVhZD1mYWxzZSBjaGVja291dCAtLWRldGFjaCAiJGZyb20iIHx8CiAgICAgICAgICAgICEgcmVzdG9yZV9jb2RlX21ldGFkYXRhIHx8ICEgc2V0X3JldmlzaW9ucyAiJGZyb20iOyB0aGVuCiAgICAgICAgICAgIHByaW50ZiAnUmVjb3ZlcnkgcmVxdWlyZXMgYWRtaW5pc3RyYXRvciBpbnNwZWN0aW9uLiBCYWNrdXA6ICVzXG4nICIke2JhY2t1cDotdW5hdmFpbGFibGV9IiA+JjIKICAgICAgICAgICAgZXhpdCAiJGZhaWx1cmUiCiAgICAgICAgZmkKICAgIGZpCiAgICBpZiBzdGFydF9zZXJ2aWNlczsgdGhlbgogICAgICAgIHByaW50ZiAnT3BlcmF0aW9uIGZhaWxlZC4gU2VydmljZXMgcmVzdGFydGVkIGF0IG9yaWdpbmFsIFNIQSAlcy5cbicgIiRmcm9tIiA+JjIKICAgIGVsc2UKICAgICAgICBwcmludGYgJ1NlcnZpY2UgcmVjb3ZlcnkgZmFpbGVkLiBCYWNrdXA6ICVzXG4nICIke2JhY2t1cDotdW5hdmFpbGFibGV9IiA+JjIKICAgIGZpCiAgICBleGl0ICIkZmFpbHVyZSIKfQp0cmFwIHJlY292ZXIgRVJSCnN5c3RlbWN0bCBzdG9wICIkcG9sbGVyIgoKIyB3b3JrZXLjgajlkIzjgZhmbG9ja+OCkuS9v+eUqOOBl+OAgeacgOe1gueFp+WQiOOBi+OCieWBnOatouOBvuOBp+OBruaWsOimj+Wun+ihjOOCkumYsuOBkOOAggpleGVjIDk8IiR3b3JrX3N0YXRlL3dvcmtlci5sb2NrIgpmbG9jayAtbiAteCA5CmxvY2tlZD0xCmlkbGUKc3lzdGVtY3RsIHN0b3AgIiR3b3JrZXIiCmZsb2NrIC11IDkKbG9ja2VkPTAKCmlmIFtbICRtb2RlID09IGRlcGxveSBdXTsgdGhlbgogICAgIyDkuKHjgrXjg7zjg5PjgrnlgZzmraLkuK3jgavml6LlrZjjga7nirbmhYvjgpLpgIDpgb/jgZfjgIHlrp/mqZ91bml044GoZHJvcC1pbuOBruWGheWuueOCguiomOmMsuOBmeOCi+OAggogICAgW1sgJChyZWFscGF0aCAiJGJhc2UvYmFja3VwcyIpID09ICIkYmFzZS9iYWNrdXBzIiBdXQogICAgYmFja3VwPSQobWt0ZW1wIC1kICIkYmFzZS9iYWNrdXBzL3BoYXNlNS1YWFhYWFhYWCIpCiAgICBwcmludGYgJyVzXG4nICIkb2xkIiA+IiRiYWNrdXAvb2xkLXNoYSIKICAgIHByaW50ZiAnJXNcbicgIiRuZXciID4iJGJhY2t1cC9uZXctc2hhIgogICAgc3lzdGVtY3RsIGNhdCAiJHBvbGxlciIgIiR3b3JrZXIiID4iJGJhY2t1cC9pbnN0YWxsZWQtdW5pdHMudHh0IgogICAgY3AgLWEgLS0gIiRiYXNlL2NvbmZpZyIgIiRiYWNrdXAvY29uZmlnIgogICAgY3AgLWEgLS0gIiRwb2xpY3kiICIkYmFja3VwL3BvbGljeS5qc29uIgogICAgY3AgLWEgLS0gIiRwb2xsX3N0YXRlIiAiJGJhY2t1cC9wb2xsZXItc3RhdGUiCiAgICBjcCAtYSAtLSAiJHdvcmtfc3RhdGUiICIkYmFja3VwL3dvcmtlci1zdGF0ZSIKICAgIGNwIC1hIC0tICIkc3Bvb2wiICIkYmFja3VwL3Nwb29sIgogICAgbWtkaXIgLXAgIiRiYWNrdXAvY29kZS1tZXRhZGF0YS9uYXNfYWdlbnQiICIkYmFja3VwL2NvZGUtbWV0YWRhdGEvdGVzdHMiCiAgICBjcCAtYSAtLSAiJGNvZGUiL25hc19hZ2VudC97UkVBRE1FLm1kLGJhY2tlbmQucHkscmVwb3J0LnB5fSAiJGJhY2t1cC9jb2RlLW1ldGFkYXRhL25hc19hZ2VudC8iCiAgICBjcCAtYSAtLSAiJGNvZGUvdGVzdHMvdGVzdF9uYXNfYWdlbnQucHkiICIkYmFja3VwL2NvZGUtbWV0YWRhdGEvdGVzdHMvIgpmaQoKY2hhbmdlZD0xCmcgLWMgYWR2aWNlLmRldGFjaGVkSGVhZD1mYWxzZSBjaGVja291dCAtLWRldGFjaCAiJHRvIgpyZXN0b3JlX2NvZGVfbWV0YWRhdGEKc2V0X3JldmlzaW9ucyAiJHRvIgpbWyAkKGcgcmV2LXBhcnNlIEhFQUQpID09ICIkdG8iICYmIC16ICQoZyBzdGF0dXMgLS1wb3JjZWxhaW4gLS11bnRyYWNrZWQtZmlsZXM9YWxsKSBdXQpzdGFydF9zZXJ2aWNlcwp0cmFwIC0gRVJSCnByaW50ZiAnU2VydmljZXMgYWN0aXZlIGF0ICVzXG5CYWNrdXA6ICVzXG4nICIkdG8iICIkYmFja3VwIgo=
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+# 対象コミットと実機サービス名を固定する。
+base=/volume1/keiba_nas_agent
+code=$base/code
+old=4f2590668e8d38b0fe5872f15c93d96c31cf3c5f
+new=0adc0f2f74a8cb9dd960d5e3dfaeedb0ed898f79
+branch=codex/nas-phase5-health-review
+repo=https://github.com/hallo-102/jibunnyou.git
+poller=nas-agent-health-poller.service
+worker=nas-agent-health-worker.service
+mode=${1:-}
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+g() (
+    # バックアップは私有のまま、Gitの新規オブジェクトをサービスから読めるようにする。
+    umask 022
+    git -c "safe.directory=$code" -c core.hooksPath=/dev/null -C "$code" "$@"
+)
+
+[[ $EUID == 0 ]] || die 'Run locally as the existing NAS administrator.'
+[[ $mode == preflight || $mode == deploy || $mode == rollback ]] || die 'Usage: nas-phase5-release.sh preflight | deploy <approved SHA> | rollback <backup directory>'
+[[ $(realpath "$base") == "$base" && $(realpath "$code") == "$code" ]] || die 'Unexpected installation path.'
+[[ -z $(g status --porcelain --untracked-files=all) ]] || die 'Live Git tree is dirty.'
+
+from=$old
+to=$new
+if [[ $mode == rollback ]]; then
+    from=$new
+    to=$old
+    backup=$(realpath -- "${2:?Specify the backup path}")
+    [[ $backup == "$base/backups/phase5-"* && $(dirname "$backup") == "$base/backups" ]] || die 'Unexpected backup directory.'
+    [[ $(<"$backup/old-sha") == "$old" && $(<"$backup/new-sha") == "$new" ]] || die 'Backup commit record mismatch.'
+    for rel in nas_agent/README.md nas_agent/backend.py nas_agent/report.py tests/test_nas_agent.py; do
+        reference=$backup/code-metadata/$rel
+        [[ -f $reference && ! -L $reference ]] || die "Missing rollback file metadata: $rel"
+    done
+fi
+[[ $(g rev-parse HEAD) == "$from" ]] || die 'Unexpected installation HEAD.'
+if [[ $mode != rollback ]]; then
+    systemctl is-active --quiet "$poller"
+    systemctl is-active --quiet "$worker"
+fi
+
+# 実機設定のパスを使い、サービスのagent_commitと承認済みSHAを停止前に確認する。
+layout=$(python3 - "$base" "$from" "$to" "$mode" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+base, source, target, mode = Path(sys.argv[1]), *sys.argv[2:]
+def item(path, *, directory=False):
+    path = Path(path)
+    if not path.is_absolute() or path.resolve(strict=True) != path or not path.is_relative_to(base):
+        raise SystemExit("Unexpected live configuration path")
+    if (not path.is_dir() if directory else not path.is_file()) or "\n" in str(path):
+        raise SystemExit("Unexpected live configuration item")
+    return path
+configs = [json.loads(item(base / "config" / f"{role}.json").read_text()) for role in ("poller", "worker")]
+if any(config["agent_commit"] != source for config in configs):
+    raise SystemExit("poller/worker agent_commit does not match HEAD")
+policy = item(configs[1]["policy_file"])
+if mode != "rollback" and target not in json.loads(policy.read_text())["approved_commits"]:
+    raise SystemExit("Register the reviewed new SHA in approved_commits through the existing admin process first")
+spools = [item(config["spool_dir"], directory=True) for config in configs]
+if spools[0] != spools[1]:
+    raise SystemExit("Poller and worker spool paths differ")
+for config in configs:
+    print(item(config["state_dir"], directory=True))
+print(spools[0])
+print(policy)
+PY
+)
+mapfile -t paths <<< "$layout"
+[[ ${#paths[@]} == 4 ]] || die 'Incomplete live path validation.'
+poll_state=${paths[0]}
+work_state=${paths[1]}
+spool=${paths[2]}
+policy=${paths[3]}
+
+if [[ $mode != rollback ]]; then
+    # 読み取った参照とコミット親、全ファイルのバイト列を照合する。
+    g fetch --no-tags "$repo" "refs/heads/$branch"
+    [[ $(g rev-parse FETCH_HEAD) == "$new" && $(g rev-parse "$new^") == "$old" ]] || die 'Review branch commit mismatch.'
+    expected_paths=$'nas_agent/README.md\nnas_agent/backend.py\nnas_agent/report.py\ntests/test_phase5_health.py'
+    [[ $(g diff-tree --no-commit-id --name-only -r "$new") == "$expected_paths" ]] || die 'Unexpected review change paths.'
+    while read -r expected file; do
+        actual=$(g show "$new:$file" | sha256sum)
+        [[ ${actual%% *} == "$expected" ]] || die "SHA-256 mismatch: $file"
+    done <<'SUMS'
+07c1d755d1e6a5de427f1272a2a99637075ca276e3971b830018db585122dcb2 nas_agent/backend.py
+d37889d83ea44b8c715c35aad2e62cbdd40ca7167a399e9ec76387a3a12961f6 nas_agent/report.py
+0e475f83fd434c47019874d666fd1fd720dd7ea94a8ba5d1815c1bc5d2ee8a19 nas_agent/README.md
+0608577c7bc20c53bb9aca446e0d2d82b1dfee5439882f3117bfff252631403a tests/test_phase5_health.py
+SUMS
+fi
+
+idle() {
+    # 確定待ちの仕事も稼働中として扱い、台帳は読み取り専用で照会する。
+    python3 - "$work_state/worker.sqlite" <<'PY'
+import sqlite3
+from pathlib import Path
+import sys
+with sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True, timeout=3) as db:
+    active = db.execute("SELECT COUNT(*) FROM jobs WHERE status IN ('RUNNING','PENDING_FINALIZATION')").fetchone()[0]
+if active:
+    raise SystemExit(f"Active or pending-finalization jobs: {active}")
+PY
+}
+idle
+if [[ $mode == preflight ]]; then
+    printf 'Preflight OK: %s -> %s\n' "$from" "$to"
+    exit 0
+fi
+if [[ $mode == deploy && ${2:-} != "$new" ]]; then
+    die 'Supply the exact commit after Linux regression and administrator approval.'
+fi
+
+set_revisions() {
+    # 既存設定のagent_commitだけを更新し、所有者とパーミッションを引き継ぐ。
+    python3 - "$base/config" "$from" "$to" "$1" <<'PY'
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+import tempfile
+
+directory, previous, candidate, target = Path(sys.argv[1]), *sys.argv[2:]
+for role in ("poller", "worker"):
+    path = directory / f"{role}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["agent_commit"] not in (previous, candidate):
+        raise SystemExit("An unrelated agent_commit was detected")
+    if data["agent_commit"] == target:
+        continue
+    data["agent_commit"] = target
+    info = path.stat()
+    fd, temporary = tempfile.mkstemp(prefix=".phase5-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            os.fchown(output.fileno(), info.st_uid, info.st_gid)
+            os.fchmod(output.fileno(), stat.S_IMODE(info.st_mode))
+            json.dump(data, output, ensure_ascii=False, indent=2)
+            output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+PY
+}
+
+start_services() {
+    systemctl start "$poller" "$worker" &&
+        systemctl is-active --quiet "$poller" &&
+        systemctl is-active --quiet "$worker"
+}
+restore_code_metadata() {
+    local rel
+    for rel in nas_agent/README.md nas_agent/backend.py nas_agent/report.py; do
+        chown --reference="$backup/code-metadata/$rel" "$code/$rel" &&
+            chmod --reference="$backup/code-metadata/$rel" "$code/$rel" || return
+    done
+    if [[ -e $code/tests/test_phase5_health.py ]]; then
+        chown --reference="$backup/code-metadata/tests/test_nas_agent.py" "$code/tests/test_phase5_health.py" &&
+            chmod --reference="$backup/code-metadata/tests/test_nas_agent.py" "$code/tests/test_phase5_health.py" || return
+    fi
+}
+changed=0
+locked=0
+recover() {
+    local failure=$?
+    trap - ERR
+    set +e
+    if [[ $locked == 1 ]]; then flock -u 9; fi
+    if [[ $changed == 1 ]]; then
+        if ! systemctl stop "$poller" "$worker" || ! g -c advice.detachedHead=false checkout --detach "$from" ||
+            ! restore_code_metadata || ! set_revisions "$from"; then
+            printf 'Recovery requires administrator inspection. Backup: %s\n' "${backup:-unavailable}" >&2
+            exit "$failure"
+        fi
+    fi
+    if start_services; then
+        printf 'Operation failed. Services restarted at original SHA %s.\n' "$from" >&2
+    else
+        printf 'Service recovery failed. Backup: %s\n' "${backup:-unavailable}" >&2
+    fi
+    exit "$failure"
+}
+trap recover ERR
+systemctl stop "$poller"
+
+# workerと同じflockを使用し、最終照合から停止までの新規実行を防ぐ。
+exec 9<"$work_state/worker.lock"
+flock -n -x 9
+locked=1
+idle
+systemctl stop "$worker"
+flock -u 9
+locked=0
+
+if [[ $mode == deploy ]]; then
+    # 両サービス停止中に既存の状態を退避し、実機unitとdrop-inの内容も記録する。
+    [[ $(realpath "$base/backups") == "$base/backups" ]]
+    backup=$(mktemp -d "$base/backups/phase5-XXXXXXXX")
+    printf '%s\n' "$old" >"$backup/old-sha"
+    printf '%s\n' "$new" >"$backup/new-sha"
+    systemctl cat "$poller" "$worker" >"$backup/installed-units.txt"
+    cp -a -- "$base/config" "$backup/config"
+    cp -a -- "$policy" "$backup/policy.json"
+    cp -a -- "$poll_state" "$backup/poller-state"
+    cp -a -- "$work_state" "$backup/worker-state"
+    cp -a -- "$spool" "$backup/spool"
+    mkdir -p "$backup/code-metadata/nas_agent" "$backup/code-metadata/tests"
+    cp -a -- "$code"/nas_agent/{README.md,backend.py,report.py} "$backup/code-metadata/nas_agent/"
+    cp -a -- "$code/tests/test_nas_agent.py" "$backup/code-metadata/tests/"
+fi
+
+changed=1
+g -c advice.detachedHead=false checkout --detach "$to"
+restore_code_metadata
+set_revisions "$to"
+[[ $(g rev-parse HEAD) == "$to" && -z $(g status --porcelain --untracked-files=all) ]]
+start_services
+trap - ERR
+printf 'Services active at %s\nBackup: %s\n' "$to" "$backup"
