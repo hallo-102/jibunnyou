@@ -3,16 +3,16 @@
   "date_jst": "2026-12-10",
   "artifacts": {
     "FINAL_REPORT.md": {
-      "sha256": "c9f79982f9d51466e4fa58742ecfb873d2b36f149063fdee8d0f5f16bd1f5b5d",
-      "bytes": 10602
+      "sha256": "fdf6ee06831a698f24105706f25eb564d836d78958ca1ff582fdec673230a624",
+      "bytes": 10799
     },
     "HANDOFF.md": {
       "sha256": "a8977420d97822a9e9402ea5d504f353e47e8d959eb79d275d7d64d7ea3f65c5",
       "bytes": 1826
     },
     "STRATEGY_DECISION.csv": {
-      "sha256": "571f2b8b59ac72107d117dea7b867f77a531e3a2a586fba7553442d3958c4d6c",
-      "bytes": 32854
+      "sha256": "2ade69743a5d66dbb159f51339f5322db69471def385dabff0afcbb4ab365df2",
+      "bytes": 33380
     },
     "UNRESOLVED_ITEMS.csv": {
       "sha256": "577a30da81ade00d7e6b45d041b2fd6c281b5155b532a5518625bbd9431e445d",
@@ -290,56 +290,84 @@
       "sha256": "227f08892de3e9fa9416293f4ccf16dc4933d13dad3ad1455810c69bad4acede",
       "bytes": 18234,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
     },
     {
       "name": "excl_p4_20261210_02_private.zip",
       "sha256": "af457f7b5a41b159af5f2abc364257b7030cc438de7718869f63adefc11c1231",
       "bytes": 19391,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
     },
     {
       "name": "excl_p4_20261210_01_private.zip",
       "sha256": "1700fbe8550ca87fb4e85726365a6f416cb89cd6cdfcbdeff42add65d9b66953",
       "bytes": 10829,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
     },
     {
       "name": "p2_excl_p3_20261210_02.zip",
       "sha256": "bbe930fba568db6bac6d26326c325906034b2bf8350df9435301a0d7010ca873",
       "bytes": 49771,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
     },
     {
       "name": "p2_reconciliation.csv",
       "sha256": "089f9ff1ca18214b7e1f08255d653f4c4d36b16afcebf0e6a59d2bddb85d3494",
       "bytes": 179,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
     },
     {
       "name": "handoff_manifest_excl_p3_20261210_02.json",
       "sha256": "5954f03b6f46d11773664483109d633d7d1e65d6924484b55befb7b7b5d346bb",
       "bytes": 19160,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
     },
     {
       "name": "p3_reference_20261129.zip",
       "sha256": "1b566f2756e2f2e99842962f43570bb990838b9fb2b9d78b02ce90c4bf801258",
       "bytes": 17134,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
     },
     {
       "name": "p3_excl_p3_20261210_02.zip",
       "sha256": "13a3da952f9df1f39e566356d92172e6c407773069eb74a1ff8cbea9612ce0eb",
       "bytes": 73748,
       "source": "非公開Drive research/issue97",
-      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+      "verification": "Drive API sha256Checksumと再取得した実バイトが一致。ZIP CRC確認済み"
+    },
+    {
+      "name": "馬の競走成績_with_feat_20261205.xlsx",
+      "sha256": "2845bf0374e084abb4ba55f171d13b9914a90f4a3a8fd25a0f1edfe45057fcd1",
+      "bytes": 2863872,
+      "source": "管理 #98 P0棚卸しコメント記載の予想・結果原本",
+      "verification": "再取得した実バイトと既報SHA256が一致"
+    },
+    {
+      "name": "racedata_results_20261205.xlsx",
+      "sha256": "12f8e1d217549ff19e237fb223b407323331bc866f729704f6d7dd92de8be7dd",
+      "bytes": 83252,
+      "source": "管理 #98 P0棚卸しコメント記載の予想・結果原本",
+      "verification": "再取得した実バイトと既報SHA256が一致"
+    },
+    {
+      "name": "馬の競走成績_with_feat_20261206.xlsx",
+      "sha256": "3b808bffbc3895690aba9c40a25fb636247c6c324e65cfe2fd60667874547048",
+      "bytes": 2919970,
+      "source": "管理 #98 P0棚卸しコメント記載の予想・結果原本",
+      "verification": "再取得した実バイトと既報SHA256が一致"
+    },
+    {
+      "name": "racedata_results_20261206.xlsx",
+      "sha256": "d1e97d14725919c386f68223d15c4d2ef8bcef2eb7d3bff812dd06c0833be270",
+      "bytes": 79395,
+      "source": "管理 #98 P0棚卸しコメント記載の予想・結果原本",
+      "verification": "再取得した実バイトと既報SHA256が一致"
     }
   ]
 }
