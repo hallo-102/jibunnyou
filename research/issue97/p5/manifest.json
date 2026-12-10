@@ -1,0 +1,14 @@
+{
+  "task_id": "excl_p5_20261210_01",
+  "track": "B06-FWD",
+  "version": "1.0",
+  "state": "HOLD",
+  "baseline_sha": "178855fd117301131c8e3ebf70ce8c5e9e327728",
+  "research_parent_sha": "25dc8cb11f613349f47024b8c59854f484542962",
+  "formal_reader_sha": "49cbc335fd8bd86291a107858cb0c0c2a81ac91a",
+  "formal_forward_raw_artifacts": [],
+  "reused_reference_artifacts": [
+    {"source": "P4 private Drive archive", "sha256": "1700fbe8550ca87fb4e85726365a6f416cb89cd6cdfcbdeff42add65d9b66953", "bytes": 10829, "verified": true},
+    {"source": "P4 supplement private Drive archive", "sha256": "af457f7b5a41b159af5f2abc364257b7030cc438de7718869f63adefc11c1231", "bytes": 19391, "verified": true}
+  ]
+}

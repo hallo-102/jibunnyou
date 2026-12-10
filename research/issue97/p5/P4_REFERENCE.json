@@ -1,0 +1,51 @@
+{
+  "reference_only": true,
+  "scope_races": 41,
+  "rank_hold_races": 2,
+  "official_settled_races": 0,
+  "verified_ticket_sets_per_method": 39,
+  "metrics": {
+    "B00": {
+      "gross": 39000,
+      "hit": 28510,
+      "profit": -10490,
+      "net_roi": 0.731025641025641,
+      "max_drawdown": 17750,
+      "hit_races": 7,
+      "top_payout_share": 0.5142055419151175,
+      "exclude_top_1": {
+        "net_stake": 38000,
+        "hit": 13850,
+        "profit": -24150,
+        "net_roi": 0.36447368421052634
+      },
+      "exclude_top_3": {
+        "net_stake": 36000,
+        "hit": 2640,
+        "profit": -33360,
+        "net_roi": 0.07333333333333333
+      }
+    },
+    "B06": {
+      "gross": 15600,
+      "hit": 28510,
+      "profit": 12910,
+      "net_roi": 1.8275641025641025,
+      "max_drawdown": 6950,
+      "hit_races": 7,
+      "top_payout_share": 0.5142055419151175,
+      "exclude_top_1": {
+        "net_stake": 15200,
+        "hit": 13850,
+        "profit": -1350,
+        "net_roi": 0.9111842105263158
+      },
+      "exclude_top_3": {
+        "net_stake": 14400,
+        "hit": 2640,
+        "profit": -11760,
+        "net_roi": 0.18333333333333332
+      }
+    }
+  }
+}

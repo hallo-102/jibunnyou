@@ -1,0 +1,16 @@
+test_confirmed_partial_and_full_refunds (test_b06_fwd.ForwardTest.test_confirmed_partial_and_full_refunds) ... ok
+test_duplicate_rank_and_tamper (test_b06_fwd.ForwardTest.test_duplicate_rank_and_tamper) ... ok
+test_early_actual_start_and_missing_approval (test_b06_fwd.ForwardTest.test_early_actual_start_and_missing_approval) ... ok
+test_freeze_revision_and_monthly (test_b06_fwd.ForwardTest.test_freeze_revision_and_monthly) ... ok
+test_new_freeze_is_refused_after_start (test_b06_fwd.ForwardTest.test_new_freeze_is_refused_after_start) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.166s
+
+OK
+
+Pinned Issue #81 regression suite: 22 passed.
+P4 and P4 supplement: 18 published file SHA256 checks passed.
+Two private P4 ZIPs re-downloaded; both SHA256 and ZIP tests passed.
+P4 reference reuse: 41 races, 39 saved ticket sets each for B00 and B06,
+2 missing/inconsistent ranks, 0 official settlements. See P4_REFERENCE.json.
