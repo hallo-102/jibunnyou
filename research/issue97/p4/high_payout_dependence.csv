@@ -1,0 +1,13 @@
+method,budget,reference_settlement_r,reference_profit,reference_profit_without_top1,reference_profit_without_top3,reference_top_payout_share_pct
+B00,A,39,-10490,-24150,-33360,51.420554
+B00,B,39,-10490,-24150,-33360,51.420554
+B01,A,10,-3870,-7690,-8000,78.62969
+B01,B,10,-3870,-7690,-8000,78.62969
+B02,A,0,,,,
+B02,B,0,,,,
+B03,A,0,,,,
+B03,B,0,,,,
+B04,A,0,,,,
+B04,B,0,,,,
+B05,A,0,,,,
+B05,B,0,,,,

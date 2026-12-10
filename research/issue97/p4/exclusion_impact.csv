@@ -1,0 +1,7 @@
+method,k,target_r,hold_r,top5_changed,points_decreased,tickets_identical,direct_saving_yen_A,top5_external_only
+P2-00,1,41,2,0,0,39,0,39
+P2-00,2,41,2,0,0,39,0,39
+P2-00,3,41,2,2,2,37,1200,37
+P2-02,1,41,2,0,0,39,0,22
+P2-02,2,41,2,0,0,39,0,38
+P2-02,3,41,2,2,2,37,1200,37

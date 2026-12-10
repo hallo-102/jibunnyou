@@ -1,0 +1,7 @@
+budget,method,heads,points,stake_per_ticket,gross_per_race,unused_cap_per_race,gross_saving_vs_B03,settlement_status
+A,B03,5,10,100,1000,0,0,HOLD
+A,B04,4,4,100,400,600,600,HOLD
+A,B05,3,1,100,100,900,900,HOLD
+B,B03,5,10,100,1000,0,0,HOLD
+B,B04,4,4,200,800,200,200,HOLD
+B,B05,3,1,1000,1000,0,0,HOLD
