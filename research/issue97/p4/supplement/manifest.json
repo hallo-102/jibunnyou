@@ -1,0 +1,41 @@
+{
+  "task_id": "excl_p4_20261210_02",
+  "baseline_sha": "178855fd117301131c8e3ebf70ce8c5e9e327728",
+  "prior_commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+  "calculation_seconds": 0.05164,
+  "filter_process_wall_seconds": 0.327,
+  "filter_reference_covered": 18,
+  "formal_filter_covered": 0,
+  "formal_refund_confirmed": 0,
+  "prior_public_manifest_files_verified": 9,
+  "private_zip": {
+    "sha256": "af457f7b5a41b159af5f2abc364257b7030cc438de7718869f63adefc11c1231",
+    "bytes": 19391,
+    "drive_readback_verified": true
+  },
+  "classification": {
+    "A": [
+      "B06_A"
+    ],
+    "B": [
+      "B07",
+      "B08",
+      "B09"
+    ],
+    "C": [
+      "B02-B05 formally covered 0/41",
+      "Official refunds confirmed 0/41"
+    ]
+  },
+  "public_files": {
+    "README.md": "f0836c1921e12c6c4ba5d0e7dc35d2af2d1d4e45594a21e82001c3cdc24afa83",
+    "comparison_A.csv": "0b5672de050f1f30f2021cfd836ee2718e59437d3337ef6344a0a217a6b00874",
+    "comparison_B.csv": "376452f2717995b7934635ae8a8e612d8f32a8bd02d6f982a049b3019a4b866e",
+    "daily.csv": "6b384bee68e22750539693570f0ecfdfb56521df1b0bc6307457b9435353a274",
+    "effect_deltas.csv": "c8b44fd431e6b9ab4017935ba54f4772258e724513396c57ef715da3e8cac7d0",
+    "filter_reference_full_coverage.csv": "0a5a3baaaf6aadfa7fbd14043da5c22dcab3aaee231597d2335be67db32338f5",
+    "filter_reference_matched_coverage.csv": "1e7e4a23c0e24e8f995f5db5bc46fe40f1d4eb257138f775ae34c77f7c866af4",
+    "reference_filter.py": "f73769e71018850f66403fc6245ee391ca8da175d556796c5217ac1d0a422986",
+    "supplement.py": "283f270e52b836614638dcbef1cab6cd4114be402c2bf40ddb7e75c16a8b6253"
+  }
+}

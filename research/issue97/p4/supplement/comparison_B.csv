@@ -1,0 +1,11 @@
+axis,value,method,budget,target_r,decision_evaluable_r,buy_r,skip_r,hold_r,buy_rate_pct,points,gross_planned,confirmed_settlement_r,reference_settlement_r,official_refund_hold_r,reference_gross,reference_refund,reference_net,reference_payout,reference_profit,reference_roi_pct,reference_profit_per_target_r,reference_profit_per_settled_buy_r,reference_budget_net_return_pct,reference_hits,reference_hit_rate_pct,reference_dd_scheduled,reference_max_losing_streak_scheduled,reference_profit_without_top1,reference_profit_without_top3,reference_top_payout_share_pct
+all,all,B00,B,41,39,39,0,2,95.121951,390,39000,0,39,39,39000,0,39000,28510,-10490,73.102564,-255.853659,-268.974359,-26.897436,7,17.948718,17750,10,-24150,-33360,51.420554
+all,all,B01,B,41,39,10,29,2,24.390244,100,10000,0,10,10,10000,0,10000,6130,-3870,61.3,-94.390244,-387.0,-38.7,2,20.0,7000,7,-7690,-8000,78.62969
+all,all,B02,B,41,0,0,0,41,0.0,0,0,0,0,0,,,,,,,,,,,,,,,,
+all,all,B03,B,41,0,0,0,41,0.0,0,0,0,0,0,,,,,,,,,,,,,,,,
+all,all,B04,B,41,0,0,0,41,0.0,0,0,0,0,0,,,,,,,,,,,,,,,,
+all,all,B05,B,41,0,0,0,41,0.0,0,0,0,0,0,,,,,,,,,,,,,,,,
+all,all,B06,B,41,39,39,0,2,95.121951,156,31200,0,39,39,31200,0,31200,57020,25820,182.75641,629.756098,662.051282,66.205128,7,17.948718,13900,10,-2700,-23520,51.420554
+all,all,B07,B,41,39,39,0,2,95.121951,39,39000,0,39,39,39000,0,39000,13300,-25700,34.102564,-626.829268,-658.974359,-65.897436,3,7.692308,28500,19,-30100,-36000,40.601504
+all,all,B08,B,41,39,10,29,2,24.390244,40,8000,0,10,10,8000,0,8000,12260,4260,153.25,103.902439,426.0,42.6,2,20.0,5600,7,-4580,-6400,78.62969
+all,all,B09,B,41,39,10,29,2,24.390244,10,10000,0,10,10,10000,0,10000,0,-10000,0.0,-243.902439,-1000.0,-100.0,0,0.0,10000,10,-10000,-10000,
