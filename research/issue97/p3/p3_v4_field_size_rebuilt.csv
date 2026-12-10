@@ -1,0 +1,5 @@
+min_heads,max_heads,races,excluded,mean_excluded
+0,8,6,0,0.0
+9,12,18,28,1.5555555555555556
+13,15,15,45,3.0
+16,99,20,60,3.0

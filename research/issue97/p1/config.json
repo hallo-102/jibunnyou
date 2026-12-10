@@ -1,0 +1,11 @@
+{
+  "source_issue_comment": 7570552596,
+  "scope": ["2026-12-05", "2026-12-06"],
+  "historical_only": true,
+  "rate_column": "推定馬券内率",
+  "strict_rate_threshold_percent": {"E01": 5, "E02": 10, "E03": 15},
+  "bottom_saved_rate_count": {"E00": 0, "E04": 1, "E05": 2, "E06": 3},
+  "minimum_remaining": 3,
+  "p2_corrected_rate_ties": ["ai_rank_desc", "horse_number_asc"],
+  "implementation_status": "historical code not recovered"
+}

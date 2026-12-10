@@ -1,0 +1,10 @@
+{
+  "source_issue_comments": [7570993236, 7571590078],
+  "scope": ["2026-12-05", "2026-12-06"],
+  "methods": {"P2-00": "AI bottom k", "P2-02": "AI bottom k intersect saved-rate bottom k"},
+  "k": [1, 2, 3],
+  "rate_ties": ["ai_rank_desc", "horse_number_asc"],
+  "quality_confidence_minimum": 60,
+  "quality_and_disagreement_modify_exclusions": false,
+  "implementation": "../p3/run.py"
+}

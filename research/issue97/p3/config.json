@@ -1,0 +1,20 @@
+{
+  "source_issue_comment": 7571590078,
+  "exploration_scope": ["2026-12-05", "2026-12-06"],
+  "reference_scope": ["2026-11-29"],
+  "unverified_independent_candidate_scope": ["2026-11-28"],
+  "normal_cap": 3,
+  "minimum_remaining": 3,
+  "V1_gap_to_AI3_minimum": 10,
+  "V2_boundary_gap_minimum": 2,
+  "V3_bottom_set_intersection": 3,
+  "V4_rate_percent_maximum": 10,
+  "uncapped_variants": ["V1", "V2", "V4"],
+  "R02_exclusions_minimum": 2,
+  "R03_exclusion_rate_minimum": 0.15,
+  "R04_remaining_maximum": 10,
+  "R05_AI1_to_last_gap_minimum": 10,
+  "R06_requires": ["saved_S", "R02"],
+  "matched_field_size_control": {"R04": "ascending", "R02_R03_R06": "descending", "ties": ["date_asc", "race_id_asc"]},
+  "implementation": "run.py"
+}

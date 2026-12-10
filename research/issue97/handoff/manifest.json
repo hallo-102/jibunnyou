@@ -1,0 +1,120 @@
+{
+  "task_id": "excl_p3_20261210_02",
+  "baseline_code_sha": "178855fd117301131c8e3ebf70ce8c5e9e327728",
+  "target_dates": [
+    "2026-12-05",
+    "2026-12-06",
+    "2026-11-29"
+  ],
+  "verified_input_hashes": [
+    {
+      "date": "2026-11-29",
+      "role": "prediction",
+      "sha256": "b341471c25e3791ec16a50ebba68cf4c467d26d855b7d9258c1a1841afa8a4ea"
+    },
+    {
+      "date": "2026-11-29",
+      "role": "with_result",
+      "sha256": "733d03c95713d1e5eef87da80b20e00acd54b21cc0f3ec95e44859c1ccac717c"
+    },
+    {
+      "date": "2026-12-05",
+      "role": "prediction",
+      "sha256": "2845bf0374e084abb4ba55f171d13b9914a90f4a3a8fd25a0f1edfe45057fcd1"
+    },
+    {
+      "date": "2026-12-05",
+      "role": "with_result",
+      "sha256": "12f8e1d217549ff19e237fb223b407323331bc866f729704f6d7dd92de8be7dd"
+    },
+    {
+      "date": "2026-12-06",
+      "role": "prediction",
+      "sha256": "3b808bffbc3895690aba9c40a25fb636247c6c324e65cfe2fd60667874547048"
+    },
+    {
+      "date": "2026-12-06",
+      "role": "with_result",
+      "sha256": "d1e97d14725919c386f68223d15c4d2ef8bcef2eb7d3bff812dd06c0833be270"
+    }
+  ],
+  "files": [
+    {
+      "file": "README.md",
+      "bytes": 1991,
+      "sha256": "0815311609bcc25a071c9cd86d0dcf51fef04a3d72ece86d7ac3faaa089dc557"
+    },
+    {
+      "file": "handoff/task_status.json",
+      "bytes": 574,
+      "sha256": "b220d78e6f3d3f59feaf82f05fb1a2a53e74099c751cab7f953360a22ed1a0a6"
+    },
+    {
+      "file": "p1/config.json",
+      "bytes": 440,
+      "sha256": "b6ef6d305441b1a907ec3bffc164ff116b2b1dbf984a765bf78472f9c870feb3"
+    },
+    {
+      "file": "p2/config.json",
+      "bytes": 388,
+      "sha256": "bc52c984774dbeecda915e4b07452fc318f2f6548ae3c6816fdf918072f764d3"
+    },
+    {
+      "file": "p2/p2_reconciliation.csv",
+      "bytes": 172,
+      "sha256": "69b9588fab942f56ec4c4e43c35f32f862952c11a3ecb5f4c12dc8a09c5c4dba",
+      "rows": 6
+    },
+    {
+      "file": "p3/compare_field_size.py",
+      "bytes": 1871,
+      "sha256": "6a8087104c36a8701c58faa8cc65d7d12d5b821311478466e01396ebfb724cd5"
+    },
+    {
+      "file": "p3/config.json",
+      "bytes": 735,
+      "sha256": "952538a6834478c9553834784b19ce3f19bf75b2c6afd4acc3366170e08c79f4"
+    },
+    {
+      "file": "p3/design.txt",
+      "bytes": 2159,
+      "sha256": "cb7b4bd294745ec657bed78ddd2d9aabcaade3c6a5cc8ea3f302a8187bf9ccc9"
+    },
+    {
+      "file": "p3/p3_exploration_metrics.csv",
+      "bytes": 65689,
+      "sha256": "335251546073dc4eba88ed292e4391063bfb9ad3f26ef9a148a2c3ba956f6a14",
+      "rows": 320
+    },
+    {
+      "file": "p3/p3_exploration_size_only_same_method.csv",
+      "bytes": 9848,
+      "sha256": "d57e59e3052b5201ada314811b445d49ddf243e08732ff92b2a07b87580ecd2d",
+      "rows": 40
+    },
+    {
+      "file": "p3/p3_reference_20261129_metrics.csv",
+      "bytes": 32367,
+      "sha256": "a3c3ccfbb75c628ec610bda6170514e3206ed68e2b4f38b25938054e99435e3e",
+      "rows": 224
+    },
+    {
+      "file": "p3/p3_reference_20261129_size_only_same_method.csv",
+      "bytes": 5357,
+      "sha256": "8a8c38cae08341029a5915290c7a1a8395347aeeac9281af9e9d2ac973fac77f",
+      "rows": 28
+    },
+    {
+      "file": "p3/p3_v4_field_size_rebuilt.csv",
+      "bytes": 123,
+      "sha256": "a94d25466c6bc4de50249a926f60fcdd545075dc4bb77063a0bf090c213b60de",
+      "rows": 4
+    },
+    {
+      "file": "p3/run.py",
+      "bytes": 15442,
+      "sha256": "f22c0abaa28268edba27572b7ffe2682687988427d3501d8759a25a14c1a49bb"
+    }
+  ],
+  "private_handoff": "Drive research/issue97/p3 contains the full manifest, access-scoped identifiers, archive restoration evidence and outstanding work."
+}

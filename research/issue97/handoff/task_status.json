@@ -1,0 +1,15 @@
+{
+  "task_id": "excl_p3_20261210_02",
+  "baseline": "178855fd117301131c8e3ebf70ce8c5e9e327728",
+  "supervisory_decision": 46,
+  "max_rounds": 2,
+  "p2_aggregate_reconciliation": "matched all six published comparisons",
+  "p2_archive_verified": true,
+  "p3_exploration_archive_verified": true,
+  "p3_reference_archive_verified": true,
+  "original_p3_artifacts": "not recovered",
+  "independent_evaluation": "not executed; 2026-11-28 candidate source bytes and lineage not verified",
+  "p3_acceptance": "partial",
+  "p4_authorized": false,
+  "p4_recommended_candidates": []
+}
