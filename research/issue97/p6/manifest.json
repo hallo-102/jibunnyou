@@ -1,0 +1,345 @@
+{
+  "task_id": "excl_p6_20261210_01",
+  "date_jst": "2026-12-10",
+  "artifacts": {
+    "FINAL_REPORT.md": {
+      "sha256": "c9f79982f9d51466e4fa58742ecfb873d2b36f149063fdee8d0f5f16bd1f5b5d",
+      "bytes": 10602
+    },
+    "HANDOFF.md": {
+      "sha256": "a8977420d97822a9e9402ea5d504f353e47e8d959eb79d275d7d64d7ea3f65c5",
+      "bytes": 1826
+    },
+    "STRATEGY_DECISION.csv": {
+      "sha256": "571f2b8b59ac72107d117dea7b867f77a531e3a2a586fba7553442d3958c4d6c",
+      "bytes": 32854
+    },
+    "UNRESOLVED_ITEMS.csv": {
+      "sha256": "577a30da81ade00d7e6b45d041b2fd6c281b5155b532a5518625bbd9431e445d",
+      "bytes": 2440
+    }
+  },
+  "manifest_self_hash": "照合記録に別掲",
+  "git_sources": [
+    {
+      "path": "research/issue97/handoff/manifest.json",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "3eb16695cbad9d766259f504c5d576a7f5684bad3176b1d9d24fbc5d3e8091fc",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/handoff/manifest.json"
+    },
+    {
+      "path": "research/issue97/handoff/task_status.json",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "b220d78e6f3d3f59feaf82f05fb1a2a53e74099c751cab7f953360a22ed1a0a6",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/handoff/task_status.json"
+    },
+    {
+      "path": "research/issue97/p1/config.json",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "b6ef6d305441b1a907ec3bffc164ff116b2b1dbf984a765bf78472f9c870feb3",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p1/config.json"
+    },
+    {
+      "path": "research/issue97/p2/config.json",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "bc52c984774dbeecda915e4b07452fc318f2f6548ae3c6816fdf918072f764d3",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p2/config.json"
+    },
+    {
+      "path": "research/issue97/p2/p2_reconciliation.csv",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "69b9588fab942f56ec4c4e43c35f32f862952c11a3ecb5f4c12dc8a09c5c4dba",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p2/p2_reconciliation.csv"
+    },
+    {
+      "path": "research/issue97/p3/compare_field_size.py",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "6a8087104c36a8701c58faa8cc65d7d12d5b821311478466e01396ebfb724cd5",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/compare_field_size.py"
+    },
+    {
+      "path": "research/issue97/p3/config.json",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "952538a6834478c9553834784b19ce3f19bf75b2c6afd4acc3366170e08c79f4",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/config.json"
+    },
+    {
+      "path": "research/issue97/p3/design.txt",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "cb7b4bd294745ec657bed78ddd2d9aabcaade3c6a5cc8ea3f302a8187bf9ccc9",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/design.txt"
+    },
+    {
+      "path": "research/issue97/p3/p3_exploration_metrics.csv",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "335251546073dc4eba88ed292e4391063bfb9ad3f26ef9a148a2c3ba956f6a14",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/p3_exploration_metrics.csv"
+    },
+    {
+      "path": "research/issue97/p3/p3_exploration_size_only_same_method.csv",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "d57e59e3052b5201ada314811b445d49ddf243e08732ff92b2a07b87580ecd2d",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/p3_exploration_size_only_same_method.csv"
+    },
+    {
+      "path": "research/issue97/p3/p3_reference_20261129_metrics.csv",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "a3c3ccfbb75c628ec610bda6170514e3206ed68e2b4f38b25938054e99435e3e",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/p3_reference_20261129_metrics.csv"
+    },
+    {
+      "path": "research/issue97/p3/p3_reference_20261129_size_only_same_method.csv",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "8a8c38cae08341029a5915290c7a1a8395347aeeac9281af9e9d2ac973fac77f",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/p3_reference_20261129_size_only_same_method.csv"
+    },
+    {
+      "path": "research/issue97/p3/p3_v4_field_size_rebuilt.csv",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "a94d25466c6bc4de50249a926f60fcdd545075dc4bb77063a0bf090c213b60de",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/p3_v4_field_size_rebuilt.csv"
+    },
+    {
+      "path": "research/issue97/p3/run.py",
+      "commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+      "sha256": "f22c0abaa28268edba27572b7ffe2682687988427d3501d8759a25a14c1a49bb",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/ad90575e4ae23afb429897f282ae9c1253879d25/research/issue97/p3/run.py"
+    },
+    {
+      "path": "research/issue97/p4/README.md",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "a1e9d31a34babf06164e2bd38eebd78c8f7cec05bc8d6644b1983f8d54e1dd9d",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/README.md"
+    },
+    {
+      "path": "research/issue97/p4/config.json",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "a6f3c2f3a7af8085bf0513cf3f19e957af6cbbccb2d53e0dd535d814f97696ac",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/config.json"
+    },
+    {
+      "path": "research/issue97/p4/exclusion_impact.csv",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "3f5a9b8af9b9c52d5bbd65413390895d69ae15f976749c255af87cc0397a0283",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/exclusion_impact.csv"
+    },
+    {
+      "path": "research/issue97/p4/high_payout_dependence.csv",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "58bac6e8b099fab3803195f0b1caca330be474b0a0dd4704238388b434da6e57",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/high_payout_dependence.csv"
+    },
+    {
+      "path": "research/issue97/p4/manifest.json",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "2302a695298f88a6192dd5ab36d9c76d4ab10eba11579f64bc52d1f09aa00608",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/manifest.json"
+    },
+    {
+      "path": "research/issue97/p4/overlap_108r.csv",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "ce70f5fa5e7052d5dd27eac22dbb298de64fc64bebd2fce367bbabafa9baa6e6",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/overlap_108r.csv"
+    },
+    {
+      "path": "research/issue97/p4/point_cost_comparison.csv",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "27ecfcc9db6b232e2ad409145155d1c8b70f80e9dfb57cf9875ec3b61c1e129e",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/point_cost_comparison.csv"
+    },
+    {
+      "path": "research/issue97/p4/profit_comparison.csv",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "8a67d2c8eb6f6488c5f25d8d6b3ff3e2ede6e9e91b8a816b0db3c78370c32b34",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/profit_comparison.csv"
+    },
+    {
+      "path": "research/issue97/p4/run.py",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "2645a6080a0c1e1b2546c5587879217976b32b4385d558253f1a900ecb3b8504",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/run.py"
+    },
+    {
+      "path": "research/issue97/p4/strata.csv",
+      "commit": "c1f049d06a51a79dde132c5aba586c45acaf459a",
+      "sha256": "91314e8a49717980e8889becc680083b9fdd026fafe7765b482f5398d5d8883c",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/c1f049d06a51a79dde132c5aba586c45acaf459a/research/issue97/p4/strata.csv"
+    },
+    {
+      "path": "research/issue97/p4/supplement/README.md",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "f0836c1921e12c6c4ba5d0e7dc35d2af2d1d4e45594a21e82001c3cdc24afa83",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/README.md"
+    },
+    {
+      "path": "research/issue97/p4/supplement/comparison_A.csv",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "0b5672de050f1f30f2021cfd836ee2718e59437d3337ef6344a0a217a6b00874",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/comparison_A.csv"
+    },
+    {
+      "path": "research/issue97/p4/supplement/comparison_B.csv",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "376452f2717995b7934635ae8a8e612d8f32a8bd02d6f982a049b3019a4b866e",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/comparison_B.csv"
+    },
+    {
+      "path": "research/issue97/p4/supplement/daily.csv",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "6b384bee68e22750539693570f0ecfdfb56521df1b0bc6307457b9435353a274",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/daily.csv"
+    },
+    {
+      "path": "research/issue97/p4/supplement/effect_deltas.csv",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "c8b44fd431e6b9ab4017935ba54f4772258e724513396c57ef715da3e8cac7d0",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/effect_deltas.csv"
+    },
+    {
+      "path": "research/issue97/p4/supplement/filter_reference_full_coverage.csv",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "0a5a3baaaf6aadfa7fbd14043da5c22dcab3aaee231597d2335be67db32338f5",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/filter_reference_full_coverage.csv"
+    },
+    {
+      "path": "research/issue97/p4/supplement/filter_reference_matched_coverage.csv",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "1e7e4a23c0e24e8f995f5db5bc46fe40f1d4eb257138f775ae34c77f7c866af4",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/filter_reference_matched_coverage.csv"
+    },
+    {
+      "path": "research/issue97/p4/supplement/manifest.json",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "6934d891d86dab8c8b010c83f8cb63efc040febdf2382c0d79034e5160a66376",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/manifest.json"
+    },
+    {
+      "path": "research/issue97/p4/supplement/reference_filter.py",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "f73769e71018850f66403fc6245ee391ca8da175d556796c5217ac1d0a422986",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/reference_filter.py"
+    },
+    {
+      "path": "research/issue97/p4/supplement/supplement.py",
+      "commit": "25dc8cb11f613349f47024b8c59854f484542962",
+      "sha256": "283f270e52b836614638dcbef1cab6cd4114be402c2bf40ddb7e75c16a8b6253",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/25dc8cb11f613349f47024b8c59854f484542962/research/issue97/p4/supplement/supplement.py"
+    },
+    {
+      "path": "research/issue97/p5/HOLD.csv",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "1ce3aa713ffdc842750c02cd0bc855d6611ccc2180350d8472afa1c19d4e85d3",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/HOLD.csv"
+    },
+    {
+      "path": "research/issue97/p5/P4_REFERENCE.json",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "628ce48f2c3ff527ec72a15736a325258e1c711a9dcd1206383963cdb03410da",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/P4_REFERENCE.json"
+    },
+    {
+      "path": "research/issue97/p5/README.md",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "71a53f96885bcc6905ea0cee574c9eb25cc1cde7b844477c4780e0995f7d68f2",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/README.md"
+    },
+    {
+      "path": "research/issue97/p5/SHA256SUMS",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "54515536a1419e89e9aa00e1d4e98be1b1586bea63ca77f52d03513f09f65f9d",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/SHA256SUMS"
+    },
+    {
+      "path": "research/issue97/p5/TEST_RESULTS.txt",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "5bb7b0b3a1458cd36b5565ce5bb8342f07d9f9399b8f2df44ffdda44c4a00146",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/TEST_RESULTS.txt"
+    },
+    {
+      "path": "research/issue97/p5/b06_fwd.py",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "ad39f5518c855f6d25d15a7fad13ed45e2a3631ee8128e93132962bb9e61fae9",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/b06_fwd.py"
+    },
+    {
+      "path": "research/issue97/p5/manifest.json",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "b63797f2277f05a44ffdea273b23a4b291869f33d8c35187a4ac14cee125e1c7",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/manifest.json"
+    },
+    {
+      "path": "research/issue97/p5/test_b06_fwd.py",
+      "commit": "98509ab43b43917f7f85ecf46ace2f8e2b0b3691",
+      "sha256": "8252e6ee15f02f982044dcacf614d3262e5edf8bccf3d731eaab3e67141e9d67",
+      "source": "https://github.com/hallo-102/jibunnyou/blob/98509ab43b43917f7f85ecf46ace2f8e2b0b3691/research/issue97/p5/test_b06_fwd.py"
+    }
+  ],
+  "issue_sources": [
+    "https://github.com/hallo-102/jibunnyou/issues/97",
+    "https://github.com/hallo-102/jibunnyou/issues/98",
+    "https://github.com/hallo-102/jibunnyou/issues/81",
+    "https://github.com/hallo-102/jibunnyou/pull/82"
+  ],
+  "reference_commits": {
+    "P0_main": "178855fd117301131c8e3ebf70ce8c5e9e327728",
+    "PR82": "49cbc335fd8bd86291a107858cb0c0c2a81ac91a"
+  },
+  "private_drive_sources": [
+    {
+      "name": "excl_p5_20261210_01_b06_fwd.zip",
+      "sha256": "227f08892de3e9fa9416293f4ccf16dc4933d13dad3ad1455810c69bad4acede",
+      "bytes": 18234,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    },
+    {
+      "name": "excl_p4_20261210_02_private.zip",
+      "sha256": "af457f7b5a41b159af5f2abc364257b7030cc438de7718869f63adefc11c1231",
+      "bytes": 19391,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    },
+    {
+      "name": "excl_p4_20261210_01_private.zip",
+      "sha256": "1700fbe8550ca87fb4e85726365a6f416cb89cd6cdfcbdeff42add65d9b66953",
+      "bytes": 10829,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    },
+    {
+      "name": "p2_excl_p3_20261210_02.zip",
+      "sha256": "bbe930fba568db6bac6d26326c325906034b2bf8350df9435301a0d7010ca873",
+      "bytes": 49771,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    },
+    {
+      "name": "p2_reconciliation.csv",
+      "sha256": "089f9ff1ca18214b7e1f08255d653f4c4d36b16afcebf0e6a59d2bddb85d3494",
+      "bytes": 179,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    },
+    {
+      "name": "handoff_manifest_excl_p3_20261210_02.json",
+      "sha256": "5954f03b6f46d11773664483109d633d7d1e65d6924484b55befb7b7b5d346bb",
+      "bytes": 19160,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    },
+    {
+      "name": "p3_reference_20261129.zip",
+      "sha256": "1b566f2756e2f2e99842962f43570bb990838b9fb2b9d78b02ce90c4bf801258",
+      "bytes": 17134,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    },
+    {
+      "name": "p3_excl_p3_20261210_02.zip",
+      "sha256": "13a3da952f9df1f39e566356d92172e6c407773069eb74a1ff8cbea9612ce0eb",
+      "bytes": 73748,
+      "source": "非公開Drive research/issue97",
+      "verification": "Drive API sha256Checksum。Cloud実バイトの再ハッシュ未実施"
+    }
+  ]
+}
