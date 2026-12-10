@@ -1,0 +1,59 @@
+{
+  "task_id": "excl_p4_20261210_01",
+  "classification": "C",
+  "p5_candidates": 0,
+  "branch": "research/issue97-exclusion-validation",
+  "parent_commit": "ad90575e4ae23afb429897f282ae9c1253879d25",
+  "elapsed_seconds": 2.019,
+  "verified_fixed_ledger_sha256": "20559e2f58c0f61adc3f411d5b6743d95a2153e212a9b5d2ecd19f4e7b098cab",
+  "prior_private_handoff_sha256": "5954f03b6f46d11773664483109d633d7d1e65d6924484b55befb7b7b5d346bb",
+  "inputs": [
+    {
+      "file": "20261129_prediction.xlsx",
+      "sha256": "b341471c25e3791ec16a50ebba68cf4c467d26d855b7d9258c1a1841afa8a4ea",
+      "verified_p4": false
+    },
+    {
+      "file": "20261129_with_result.xlsx",
+      "sha256": "733d03c95713d1e5eef87da80b20e00acd54b21cc0f3ec95e44859c1ccac717c",
+      "verified_p4": false
+    },
+    {
+      "file": "20261205_prediction.xlsx",
+      "sha256": "2845bf0374e084abb4ba55f171d13b9914a90f4a3a8fd25a0f1edfe45057fcd1",
+      "verified_p4": true
+    },
+    {
+      "file": "20261205_with_result.xlsx",
+      "sha256": "12f8e1d217549ff19e237fb223b407323331bc866f729704f6d7dd92de8be7dd",
+      "verified_p4": true
+    },
+    {
+      "file": "20261206_prediction.xlsx",
+      "sha256": "3b808bffbc3895690aba9c40a25fb636247c6c324e65cfe2fd60667874547048",
+      "verified_p4": true
+    },
+    {
+      "file": "20261206_with_result.xlsx",
+      "sha256": "d1e97d14725919c386f68223d15c4d2ef8bcef2eb7d3bff812dd06c0833be270",
+      "verified_p4": true
+    }
+  ],
+  "public_files": {
+    "README.md": "a1e9d31a34babf06164e2bd38eebd78c8f7cec05bc8d6644b1983f8d54e1dd9d",
+    "config.json": "a6f3c2f3a7af8085bf0513cf3f19e957af6cbbccb2d53e0dd535d814f97696ac",
+    "exclusion_impact.csv": "3f5a9b8af9b9c52d5bbd65413390895d69ae15f976749c255af87cc0397a0283",
+    "high_payout_dependence.csv": "58bac6e8b099fab3803195f0b1caca330be474b0a0dd4704238388b434da6e57",
+    "overlap_108r.csv": "ce70f5fa5e7052d5dd27eac22dbb298de64fc64bebd2fce367bbabafa9baa6e6",
+    "point_cost_comparison.csv": "27ecfcc9db6b232e2ad409145155d1c8b70f80e9dfb57cf9875ec3b61c1e129e",
+    "profit_comparison.csv": "8a67d2c8eb6f6488c5f25d8d6b3ff3e2ede6e9e91b8a816b0db3c78370c32b34",
+    "run.py": "2645a6080a0c1e1b2546c5587879217976b32b4385d558253f1a900ecb3b8504",
+    "strata.csv": "91314e8a49717980e8889becc680083b9fdd026fafe7765b482f5398d5d8883c"
+  },
+  "private_zip": {
+    "sha256": "1700fbe8550ca87fb4e85726365a6f416cb89cd6cdfcbdeff42add65d9b66953",
+    "bytes": 10829,
+    "drive_readback_verified": true
+  },
+  "nov28": "independent evaluation not run"
+}

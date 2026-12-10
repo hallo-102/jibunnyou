@@ -1,0 +1,16 @@
+{
+  "task_id": "excl_p4_20261210_01",
+  "max_rounds": 2,
+  "baseline_sha": "178855fd117301131c8e3ebf70ce8c5e9e327728",
+  "handoff_sha": "ad90575e4ae23afb429897f282ae9c1253879d25",
+  "settlement_sha": "49cbc335fd8bd86291a107858cb0c0c2a81ac91a",
+  "discovery_days": ["20261205", "20261206"],
+  "reference_day": "20261129",
+  "independent_20261128": "not_run",
+  "excluded_classes": ["新馬", "未勝利", "障害"],
+  "box_sizes": {"B00": 5, "B01": 5, "B02": 5, "B03": 5, "B04": 4, "B05": 3},
+  "units_per_ticket": {"A": {"5": 1, "4": 1, "3": 1}, "B": {"5": 1, "4": 2, "3": 10}},
+  "gate": "saved qualifying filter verdict or verifiable pre-start inputs required for B02-B05; unavailable in verified inputs",
+  "settlement": "Issue 81 original verification plus reconciliation; derived refunds only in historical reference",
+  "order": "saved scheduled time JST then race ID, for reference DD and streak"
+}
