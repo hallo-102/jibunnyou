@@ -12,7 +12,7 @@ AUDIT_SHA = "83052a799cde0313eed0a17c0f2fc2dd056bc44a"
 COMPARISON_SHA = "31a43fa9aa1d018f78de679d3bc17886f22339dd"
 FIXED_JOB_COMMITS = {"full_feature_audit": AUDIT_SHA, "ab_comparison": COMPARISON_SHA}
 FIELDS = {"schema_version", "job_id", "job_type", "commit_sha", "raceday", "input_id", "expires_at", "scope"}
-TYPES = {"healthcheck", "issue16_acceptance", "full_feature_audit", "ab_comparison", "checkpoint_smoke", "prepare_fixture"}
+TYPES = {"morning_evidence", "healthcheck", "issue16_acceptance", "full_feature_audit", "ab_comparison", "checkpoint_smoke", "prepare_fixture"}
 RESUME_FIELDS = {"resume_from", "checkpoint_sha256"}
 SMOKE_INTERRUPT_FIELDS = {"interrupt_after_checkpoint"}
 STATES = {"QUEUED", "WAIT_APPROVAL", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"}
@@ -80,6 +80,8 @@ def parse_job(body):
         raise Rejected("INVALID_JOB_TYPE_OR_SCOPE")
     if not isinstance(job["commit_sha"], str) or not re.fullmatch(r"[0-9a-f]{40}", job["commit_sha"]):
         raise Rejected("INVALID_COMMIT")
+    if job["job_type"] == "morning_evidence" and (job["input_id"] != "jst-dec-v1" or job["raceday"] != "20261213"):
+        raise Rejected("INVALID_EVIDENCE_WINDOW")
     if job["job_type"] == "checkpoint_smoke" and job["input_id"] != "synthetic-v1":
         raise Rejected("INVALID_SYNTHETIC_INPUT")
     if "interrupt_after_checkpoint" in job and (job["job_type"] != "checkpoint_smoke"
@@ -125,7 +127,7 @@ def authorized(policy, job, request_hash, author_id, *, edited=False):
             return False
     if request_hash in policy["approved_requests"]:
         return True
-    if edited or job["job_type"] in {"checkpoint_smoke", "prepare_fixture"}:
+    if edited or job["job_type"] in {"morning_evidence", "checkpoint_smoke", "prepare_fixture"}:
         return False  # 同一Issueの編集を広いgrantで再承認しない。
     return any(g["job_type"] == job["job_type"] and g["commit_sha"] == job["commit_sha"]
                and (g["inputs"].get(job["raceday"]) == job["input_id"] if "inputs" in g
