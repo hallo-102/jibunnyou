@@ -382,7 +382,10 @@ class Worker:
                     recheck()
 
                 try:
-                    if job["job_type"] == "checkpoint_smoke":
+                    if job["job_type"] == "morning_evidence":
+                        from .morning import collect
+                        result = collect(self.config, job, control)
+                    elif job["job_type"] == "checkpoint_smoke":
                         result = run_smoke(self.config, self.state, row, job, control)
                     else:
                         result = self.backend.run(job, policy, control)

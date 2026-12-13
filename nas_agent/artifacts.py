@@ -21,6 +21,7 @@ AUDIT_FILES = {
 }
 FILES = {
     "healthcheck": set(),
+    "morning_evidence": {"morning.json"},
     "checkpoint_smoke": {"result.json", "checkpoint.json"},
     "full_feature_audit": AUDIT_FILES,
     "ab_comparison": ARTIFACTS,
@@ -56,7 +57,7 @@ def validate_exchange(policy):
 
 def sources(config, job):
     kind, job_id = job["job_type"], job["job_id"]
-    if kind in {"healthcheck", "checkpoint_smoke"}:
+    if kind in {"morning_evidence", "healthcheck", "checkpoint_smoke"}:
         root = Path(config["state_dir"]) / "jobs" / job_id
         return {name: root / name for name in FILES[kind]}, root / "execution.log"
     if "validation_root" not in config:
