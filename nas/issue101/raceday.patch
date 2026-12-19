@@ -1,0 +1,82 @@
+--- a/scripts/jra_raceday.py
++++ b/scripts/jra_raceday.py
+@@ -3,6 +3,8 @@
+ from __future__ import annotations
+ 
+ import argparse
++import hashlib
++from datetime import datetime, timedelta, timezone
+ import json
+ import os
+ import re
+@@ -35,8 +37,49 @@
+     return RaceDayResult(raceday, raceday in values, 0, f"calendar:{calendar_path}")
+ 
+ 
++def _approved_program(day: str, url: str, pin: str) -> RaceDayResult:
++    """管理者が当日確認し、別経路でハッシュを固定した公式日別番組のみ使用。"""
++    jst = timezone(timedelta(hours=9))
++    now = datetime.now(jst)
++    if day != now.strftime("%Y%m%d") or not re.fullmatch("[0-9a-f]{64}", pin):
++        raise RuntimeError("承認対象日または承認SHAが不正です")
++    path = Path("/run/keiba-approved") / (day + ".json")
++    if path.resolve() != path or not path.is_file() or path.stat().st_size > 2097152:
++        raise RuntimeError("承認日程ファイルが不正です")
++    raw = path.read_bytes()
++    if hashlib.sha256(raw).hexdigest() != pin:
++        raise RuntimeError("承認日程が一致しません")
++
++    def unique(pairs):
++        if len(dict(pairs)) != len(pairs):
++            raise ValueError("承認日程のキーが重複しています")
++        return dict(pairs)
++
++    data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
++    checked = datetime.fromisoformat(data["checked"])
++    expires = datetime.fromisoformat(data["expires"])
++    expected = f"{day[:4]}年{int(day[4:6])}月{int(day[6:])}日"
++    official = f"https://www.jra.go.jp/keiba/calendar{day[:4]}/{day[:4]}/{int(day[4:6])}/{day[4:]}.html"
++    if not (
++        data["date"] == day and data["url"] == url == official
++        and data["status"] == 200 and data["all_venues_confirmed"] is True
++        and data["changes_checked"] is True and data["cancelled"] is False
++        and isinstance(data["revision"], str) and data["revision"].strip()
++        and isinstance(data["html"], str) and expected in data["html"]
++        and "競馬番組" in data["html"]
++        and checked.tzinfo and expires.tzinfo
++        and checked.astimezone(jst).date() == now.date()
++        and checked <= now < expires <= checked + timedelta(hours=1)
++    ):
++        raise RuntimeError("承認日程の内容または有効期間が不正です")
++    return RaceDayResult(day, True, 0, f"approved:{pin}")
++
++
+ def check_jra_raceday(raceday: str, calendar_path: Path | None = None) -> RaceDayResult:
+     """JRA公式の日別競馬番組で、取得失敗と非開催日を区別する。"""
++    pin = os.getenv("KEIBA_APPROVED_PROGRAM_SHA256")
++    if pin is not None and calendar_path:
++        raise RuntimeError("管理カレンダーと承認日程の併用は禁止です")
+     if calendar_path and calendar_path.is_file():
+         return _read_calendar(raceday, calendar_path)
+ 
+@@ -48,6 +91,8 @@
+         "https://www.jra.go.jp/keiba/calendar{year}/{year}/{month}/{monthday}.html",
+     )
+     url = template.format(raceday=raceday, year=year, month=month, monthday=monthday)
++    if pin is not None:
++        return _approved_program(raceday, url, pin)
+     try:
+         response = requests.get(
+             url,
+@@ -77,7 +122,10 @@
+             raise RuntimeError("JRA日別ページの非開催確認に失敗しました") from exc
+         index_response.encoding = index_response.apparent_encoding
+         if index_response.status_code != 200 or "開催日程" not in index_response.text:
+-            raise RuntimeError("JRAサイトへの遮断と非開催を区別できないため停止します")
++            raise RuntimeError(
++                f"JRA開催判定不能 daily={response.status_code} "
++                f"index={index_response.status_code} marker={'開催日程' in index_response.text}"
++            )
+         return RaceDayResult(raceday, False, 0, url)
+ 
+     raise RuntimeError(f"JRA日別番組ページが予期しないHTTP状態です: status={response.status_code}")
